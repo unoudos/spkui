@@ -1,0 +1,10 @@
+name = "Vspk"
+uuid = "d851642b-d4cf-49c5-a326-44a07325adda"
+version = "0.1.0"
+authors = ["Victor (@uno_u_dos)"]
+
+[deps]
+Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
+
+[compat]
+julia = "1.6"

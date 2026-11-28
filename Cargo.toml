@@ -1,0 +1,50 @@
+[package]
+name = "vspk"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["Victor (@uno_u_dos)"]
+repository = "https://github.com/unoudos"
+
+[lib]
+name       = "vspk"
+path       = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]   # cdylib → vspk.dll/.so para otros lenguajes · rlib → usable como crate de Rust
+
+[[bin]]
+name = "vspk"
+path = "src/main.rs"
+
+[dependencies]
+tao          = "0.30"
+muda         = "0.15"   # menús nativos del sistema
+wry          = { version = "0.57", features = ["devtools"] }
+serde        = { version = "1.0", features = ["derive"] }
+serde_json   = "1.0"
+rfd          = "0.12"
+notify       = "6.1"
+notify-rust  = "4.10"
+arboard      = "3.3"
+reqwest      = { version = "0.12", features = ["blocking"] }
+image        = { version = "0.25", default-features = false, features = ["png", "ico"] }
+anyhow       = "1"
+portable-pty = "0.8"
+serialport   = { version = "4", default-features = false }   # puerto serie (serial.rs): USB y Bluetooth SPP
+btleplug     = "0.11"                                          # Bluetooth LE (ble.rs): UART por GATT
+tokio        = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync"] }   # runtime de btleplug (solo se crea al usar BLE)
+futures      = "0.3"
+uuid         = "1"
+rusqlite     = { version = "0.32", features = ["bundled"] }   # puente SQLite (sql.rs)
+# wasmtime eliminado — vive en spork.exe
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = [
+    "wincon", "processenv",
+    "namedpipeapi", "winbase", "winnt", "handleapi", "fileapi", "synchapi", "consoleapi"
+] }
+
+[build-dependencies]
+winres = "0.1"
+
+[features]
+devtools = []

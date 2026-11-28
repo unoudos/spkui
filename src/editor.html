@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Editor</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1e2127;color:#d7dae0;font:14px system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+#bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#282c34}
+#name{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#state{font-size:12px;color:#7f848e}
+button{font:inherit;color:#d7dae0;background:#3a3f4b;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{background:#4b5263}
+#run{background:#2e7d32;color:#fff;font-weight:600}#run:hover{background:#388e3c}
+#editor{flex:1;min-height:0}
+#new{display:none;gap:6px;padding:6px 10px;background:#21252b;align-items:center}
+#new input{flex:1;min-width:0;font:14px ui-monospace,Consolas,monospace;color:#fff;background:#1e2127;border:1px solid #4b5263;border-radius:6px;padding:7px}
+#errs{display:none;max-height:28%;overflow:auto;background:#2b1d1d;color:#ffb4b4;border-top:1px solid #5a2d2d;font:12px ui-monospace,Consolas,monospace}
+#errs div{padding:5px 10px;border-bottom:1px solid #3d2626}
+/* aspecto BASIC (QBasic / ordenador de 8 bits): fondo azul, texto claro, fuente monoespaciada grande */
+body.basic,body.basic #app{background:#0000aa;color:#c0c0c0}
+body.basic #bar{background:#aaaaaa;color:#0000aa}
+body.basic #name{color:#0000aa;font-family:Consolas,'Courier New',monospace}
+body.basic #state{color:#000055}
+body.basic button{background:#0000aa;color:#ffff55;border-radius:0;font-family:Consolas,'Courier New',monospace}
+body.basic button:hover{background:#0000dd}
+body.basic #run{background:#00aa00;color:#fff}
+body.basic #new{background:#0000aa}
+body.basic #new input{background:#0000aa;color:#ffff55;border:1px solid #aaaaaa;border-radius:0}
+body.basic #editor .cm-editor,body.basic #editor .cm-scroller{background:#0000aa;font-family:Consolas,'Courier New',monospace;font-size:17px;line-height:1.35}
+body.basic #editor .cm-content{caret-color:#ffff55}
+body.basic{--hl-kw:#ffff55;--hl-cm:#55ff55;--hl-st:#55ffff;--hl-nu:#ff55ff;--hl-ty:#ff5555;--hl-df:#ffffff;--hl-sd:#ffaa00;--hl-op:#aaaaaa;--hl-cl:#ffffff;--hl-pr:#00aaaa}
+body.basic #editor .cm-editor{color:#aaaaaa}
+body.basic #editor .cm-gutters{background:#0000aa;color:#5555ff;border:0;font-family:Consolas,'Courier New',monospace;font-size:17px;line-height:1.35}
+body.basic #editor .cm-gutterElement{line-height:inherit !important}
+/* tamano de letra del editor (Ctrl + / Ctrl - / Ctrl 0 / Ctrl+rueda) */
+body.fs #editor .cm-scroller,body.fs #editor .cm-gutters,body.fs #editor .cm-content{font-size:var(--fs) !important}
+body.basic #editor .cm-gutters *{color:#5555ff !important}
+body.basic #editor .cm-activeLine,body.basic #editor .cm-activeLineGutter{background:#0000cc}
+body.basic #editor .cm-cursor{border-left:.6em solid #ffff55 !important;opacity:.8}
+body.basic #editor .cm-selectionBackground,body.basic #editor ::selection{background:#aaaaaa !important}
+body.basic #editor ::selection{color:#0000aa}
+</style></head>
+<body><div id="app">
+<div id="bar"><span id="name"></span><span id="state"></span>
+<button id="add" title="Nuevo archivo junto a este (libs/milib.spk, assets/x.js…)">＋</button><button id="basic" title="Aspecto antiguo (azul retro)">Older</button><button id="undo" title="Ctrl+Z">↶</button><button id="redo" title="Ctrl+Y">↷</button>
+<button id="run" title="F5 / Ctrl+Enter">▶ Run</button></div>
+<div id="new"><input id="newname" placeholder="modulo.spk (raiz) · x.js/.png (assets/) · carpeta/nombre.ext" autocapitalize="off" autocomplete="off" spellcheck="false"><button id="newok">Crear</button><button id="newno">✕</button></div>
+<div id="editor"></div>
+<div id="errs"></div>
+</div>
+<script>/*__EDITOR_JS__*/</script>
+<script>
+(function () {
+  var FILE = __FILE_JSON__;
+  var $ = function (i) { return document.getElementById(i); };
+  var ed = null, saved = true, saveT = 0;
+  $('name').textContent = FILE; $('name').title = FILE;
+  function setState(s) { $('state').textContent = s; }
+  function showErr(m) { var e = $('errs'); e.innerHTML = ''; if (m) { var d = document.createElement('div'); d.textContent = m; e.appendChild(d); } e.style.display = m ? 'block' : 'none'; }
+  function save() {
+    clearTimeout(saveT);
+    return __vspk.writeFile(FILE, ed.text()).then(function () { saved = true; setState('guardado'); showErr(''); },
+      function (e) { setState('error al guardar'); showErr('No se pudo guardar: ' + (e && e.message || e)); });
+  }
+  function onChange() { saved = false; setState('…'); clearTimeout(saveT); saveT = setTimeout(save, 600); }
+  function run() { save().then(function () { return __vspk.invoke('launch', { path: FILE, edit: false }); }).catch(function (e) { showErr(String(e && e.message || e)); }); }
+  __vspk.readFile(FILE).then(function (doc) {
+    ed = __createEditor({ parent: $('editor'), doc: doc, onChange: onChange, html: /\.html?$/i.test(FILE) });
+    if (/\.html?$/i.test(FILE)) goSpork();
+    ed.view.focus();
+  }, function (e) { showErr('No se pudo abrir: ' + (e && e.message || e)); });
+  function setBasic(on) { document.body.classList.toggle('basic', on); try { localStorage.setItem('vspk_basic', on ? '1' : '0'); } catch (e) {} }
+  try { if (localStorage.getItem('vspk_basic') === '1') setBasic(true); } catch (e) {}
+  $('basic').onclick = function () { setBasic(!document.body.classList.contains('basic')); if (ed) ed.view.focus(); };
+  // en un HTML con <script type="text/spork">: el cursor empieza dentro del bloque Spork, para escribir el codigo directamente
+  function goSpork() {
+    var t = ed.text(), m = /<script[^>]*type=["']text\/spork["'][^>]*>\r?\n?/i.exec(t);
+    if (!m) return;
+    var pos = m.index + m[0].length;
+    var rest = t.slice(pos), c = /^# Aqui va tu codigo Spork[^\n]*\n/.exec(rest);
+    if (c) pos += c[0].length;                      // salta el comentario de la plantilla
+    ed.view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+  }
+  // nuevo archivo junto a este: "libs/x.spk" (libreria Spork), "assets/x.js" (JS para import "js=x.js"), cualquier otra ruta relativa
+  var TPLN = { spk: '# libreria Spork - usala con: import "NOMBRE"\n\ndef hola(nombre) {\n  "Hola, " + nombre + "!"\n}\n', js: '// usalo con: import "js=NOMBRE.js"\n\nfunction doble(x) { return x * 2; }\n' };
+  $('add').onclick = function () { $('new').style.display = 'flex'; $('newname').value = ''; $('newname').focus(); };
+  $('newno').onclick = function () { $('new').style.display = 'none'; };
+  $('newok').onclick = function () {
+    var n = $('newname').value.trim().replace(/^[\\\/]+/, ''); if (!n) return;
+    if (n.indexOf('..') >= 0) { showErr('Ruta no valida'); return; }
+    if (!/\.[a-z]+$/i.test(n)) n += '.spk';
+    // sin carpeta: el codigo (.spk/.htv/.htx) va a la raiz del proyecto; el resto (js, css, imagenes, sonidos, json...) a assets/
+    if (n.indexOf('/') < 0 && n.indexOf('\\') < 0 && !/\.(spk|htv|htx)$/i.test(n)) n = 'assets/' + n;
+    var ext = n.split('.').pop().toLowerCase(), base = n.split('/').pop().replace(/\.[^.]+$/, '');
+    var sep = FILE.indexOf('\\') >= 0 ? '\\' : '/', dir = FILE.replace(/[\\\/][^\\\/]*$/, '').replace(/[\\\/]assets$/i, ''), full = dir + sep + n.replace(/\//g, sep);
+    $('new').style.display = 'none';
+    __vspk.exists(full).then(function (ex) {
+      if (ex && !confirm('Ya existe ' + n + '. Abrirlo?')) return;
+      var w = ex ? Promise.resolve() : __vspk.writeFile(full, (TPLN[ext] || '').replace(/NOMBRE/g, base));
+      return w.then(function () { return __vspk.invoke('launch', { path: full, edit: true }); });
+    }).catch(function (e) { showErr('No se pudo crear: ' + (e && e.message || e)); });
+  };
+  $('newname').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('newok').click(); else if (e.key === 'Escape') $('newno').click(); });
+  $('run').onclick = run;
+  $('undo').onclick = function () { if (ed) ed.undo(); };
+  $('redo').onclick = function () { if (ed) ed.redo(); };
+  // tamano de letra: Ctrl +, Ctrl -, Ctrl 0 y Ctrl+rueda; se recuerda entre sesiones
+  var FS = 0, FS_MIN = 9, FS_MAX = 48;
+  function setFs(n) {
+    FS = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(n)));
+    document.body.classList.add('fs'); document.body.style.setProperty('--fs', FS + 'px');
+    try { localStorage.setItem('vspk_fs', String(FS)); } catch (e) {}
+    if (ed) ed.view.requestMeasure();
+    setState(FS + ' px');
+  }
+  function curFs() { if (FS) return FS; var sc = document.querySelector('#editor .cm-scroller'); return sc ? parseFloat(getComputedStyle(sc).fontSize) || 14 : 14; }
+  function resetFs() { FS = 0; document.body.classList.remove('fs'); document.body.style.removeProperty('--fs'); try { localStorage.removeItem('vspk_fs'); } catch (e) {} if (ed) ed.view.requestMeasure(); setState('letra por defecto'); }
+  try { var f0 = parseInt(localStorage.getItem('vspk_fs'), 10); if (f0) setFs(f0); } catch (e) {}
+  document.addEventListener('wheel', function (e) { if (!e.ctrlKey) return; e.preventDefault(); setFs(curFs() + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && !e.altKey) {
+      if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') { e.preventDefault(); setFs(curFs() + 1); return; }
+      if (e.key === '-' || e.code === 'NumpadSubtract') { e.preventDefault(); setFs(curFs() - 1); return; }
+      if (e.key === '0' || e.code === 'Numpad0') { e.preventDefault(); resetFs(); return; }
+    }
+    if (e.key === 'F5' || (e.ctrlKey && e.key === 'Enter')) { e.preventDefault(); if (ed) run(); }
+    else if (e.ctrlKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); if (ed) save(); }
+  });
+  window.addEventListener('beforeunload', function () { if (ed && !saved) __vspk.writeFile(FILE, ed.text()); });
+})();
+</script></body></html>
