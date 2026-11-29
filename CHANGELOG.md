@@ -12,7 +12,7 @@ El modo clásico sigue funcionando: puedes seguir usando tu propio HTML con `vsp
   - Sin logs `ui:` ruidosos en consola.
 - **`src/lib.rs`** — el servidor interno sirve `/ui.js` incrustado (ruta `../c/ui/ui.js`), así que ya no hace falta junto al exe.
   También responde 204 al favicon cuando no hay icono (antes: 404 y una línea de log en cada arranque).
-  **Requiere recompilar la DLL** para que lleve el `ui.js` nuevo.
+  La DLL ya está recompilada con el `ui.js` nuevo (incluye `Ui.on`).
 - **`c/ui/UI.md`** — vocabulario compartido, tabla de convenciones por lenguaje y sección de Spork `window`.
 - **`c/ui/check_ui.js`** — comprobación del vocabulario (140 casos) con jsdom.
 
