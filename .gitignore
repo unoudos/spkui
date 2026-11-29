@@ -16,3 +16,7 @@ __pycache__/
 .DS_Store
 _to_delete/
 *.egg-info/
+
+# binarios de los ejemplos en Linux/macOS
+c/ui/demo_ui
+c/ui/demo_ui_debug
