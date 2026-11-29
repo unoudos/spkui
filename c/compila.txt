@@ -1,7 +1,11 @@
-Compilar en Windows:
+Primero: cargo build --release   (en la carpeta vspk-dll)
 
-gcc tu_tiempo.c -o tu_tiempo.exe -lws2_32 -lwininet -mwindows
+Linux:      gcc demo_contador.c -I. -L../target/release -lvspk -Wl,-rpath,../target/release -o demo
+Windows/MinGW:  gcc demo_contador.c -I. ../target/release/vspk.dll -o demo.exe      (vspk.dll junto al exe al ejecutar)
+Windows/MSVC:   cl demo_contador.c /I. ../target/release/vspk.dll.lib                (cargo la genera con la DLL)
 
-Linux:
+Si no quieres enlazar, carga la DLL en tiempo de ejecución con LoadLibrary/GetProcAddress (Windows) o dlopen/dlsym (Linux)
+y usa las mismas 6 funciones de vspk_dll.h.
 
-gcc tu_tiempo.c -o tu_tiempo -lpthread
+En lite_editor (Windows): Construir > Compilar (F9) deja demo_contador.exe junto al fuente (el Run lo compila a %TEMP%).
+Al ejecutar el .exe, vspk.dll tiene que estar junto a él (o en el PATH): copia C:\spork\vspk.dll a esa carpeta.

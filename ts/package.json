@@ -1,0 +1,20 @@
+{
+  "name": "vspk",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Victor (@uno_u_dos)",
+  "description": "Ventanas de escritorio con HTML/CSS/JS desde Bun, Deno y Node (WebView nativo, sin Electron)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "deno": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["src", "dist", "lib"],
+  "scripts": { "build": "tsc -p ." },
+  "optionalDependencies": { "koffi": "^2" },
+  "devDependencies": { "typescript": "^5.7" }
+}

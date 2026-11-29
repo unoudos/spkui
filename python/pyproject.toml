@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vspk"
+version = "0.1.0"
+description = "Ventanas de escritorio con HTML/CSS/JS desde Python (WebView nativo, sin Electron)"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Victor (@uno_u_dos)" }]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+vspk = ["_lib/*"]

@@ -1,13 +1,18 @@
 # binarios y artefactos generados
+target/
 *.exe
+*.dll
+*.so
+*.dylib
+*.pdb
 *.jar
-*.old
 *.class
 *.o
-node_modules/
-target/
-__pycache__/
+*.old
 *.log
-
-*.bak_pre_*
+*.bak*
+node_modules/
+__pycache__/
+.DS_Store
 _to_delete/
+*.egg-info/

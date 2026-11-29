@@ -1,2 +1,0 @@
-go build -ldflags="-H windowsgui" -o tiempo.exe .
-
