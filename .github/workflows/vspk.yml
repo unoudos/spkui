@@ -62,7 +62,7 @@ jobs:
         run: |
           echo '<html><body><h1 id=x>ok</h1></body></html>' > /tmp/t.htv
           ./target/release/vspk /tmp/t.htv & p=$!; sleep 8
-          if kill -0 $p 2>/dev/null; then echo "vivo: el WebView arrancó"; kill $p; wait $p 2>/dev/null; exit 0; else echo "la ventana se cerró antes de 8 s"; exit 1; fi
+          if kill -0 $p 2>/dev/null; then echo "vivo: el WebView arrancó"; kill $p; wait $p 2>/dev/null || true; exit 0; else echo "la ventana se cerró antes de 8 s"; exit 1; fi
 
       - uses: actions/upload-artifact@v7
         with:
