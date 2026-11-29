@@ -36,6 +36,7 @@ final class Vspk
         if (($e = getenv('VSPK_DLL')) !== false && $e !== '') $cands[] = $e;
         foreach ($names as $n) { $cands[] = __DIR__ . '/../bin/' . $n; }
         foreach ($names as $n) { $cands[] = __DIR__ . '/../../target/release/' . $n; }
+        if (PHP_OS_FAMILY === 'Windows') { foreach (['C:\\spork', 'C:\\spork_studio'] as $d) foreach ($names as $n) { $cands[] = $d . '\\' . $n; } }   // instalación habitual
         foreach ($cands as $c) { if (is_file($c)) return $c; }
         throw new RuntimeException('No encuentro vspk.dll; define VSPK_DLL=ruta o copia la DLL en php/bin/');
     }

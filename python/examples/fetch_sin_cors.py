@@ -1,3 +1,5 @@
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))   # usar el vspk del repo sin instalar
 # Prueba de fetch() sin CORS: example.com no manda Access-Control-Allow-Origin, así que un navegador normal
 # bloquearía esta petición. En vspk debe llegar el HTML, con el código de estado real y las cabeceras remotas.
 import vspk

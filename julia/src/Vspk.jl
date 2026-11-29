@@ -34,10 +34,11 @@ function _find()
     haskey(ENV, "VSPK_DLL") && push!(cands, ENV["VSPK_DLL"])
     append!(cands, [joinpath(@__DIR__, "..", "bin", name),
                     joinpath(@__DIR__, "..", "..", "target", "release", name)])   # desarrollo: cargo build
+    Sys.iswindows() && append!(cands, [joinpath(d, name) for d in (raw"C:\spork", raw"C:\spork_studio")])   # instalación habitual
     for c in cands
         isfile(c) && return abspath(c)
     end
-    error("No encuentro $name. Pon VSPK_DLL=ruta, o copia la librería a julia/bin/")
+    error("No encuentro $name. Pon VSPK_DLL=ruta, o copia la librería a julia/bin/ (o a C:\\spork)")
 end
 
 function _lib()
