@@ -1,7 +1,7 @@
 # vspk
 
 Ventanas de escritorio con **HTML/CSS/JS** desde cualquier lenguaje, sin Electron: una librería nativa (`vspk.dll` / `libvspk.so` / `libvspk.dylib`)
-que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga desde **Python, PHP, Go, TypeScript/Bun, Julia, C** y Rust.
+que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga desde **Python, PHP, Go, TypeScript/Bun, Julia, V, C** y Rust.
 
 - La página llama al programa con `vspk_emit(nombre, datos)`; el programa responde con `eval` (ejecuta JS en la página, seguro desde cualquier hilo).
 - `fetch` en la página **no tiene restricciones CORS**: puede leer cualquier API directamente.
@@ -48,6 +48,7 @@ Variable `VSPK_DLL` → junto al ejecutable/script → `lib/` → `target/releas
 | Go | `go/` | `vspk.Run(...)` con purego, sin cgo — ver `go/compila.txt` |
 | TypeScript/Bun | `ts/` | `bun run ts/examples/contador.ts` (bun:ffi) |
 | Julia | `julia/` | `using Vspk` |
+| V | `v/` | `import vspk` (dl, sin compilador de C extra) — `v -path ".|@vlib|@vmodules" run v/examples/contador.v` |
 | C | `c/` | cabecera `vspk_dll.h` (en `c/examples/*/`) — ver `c/compila.txt` |
 
 ## Licencia
