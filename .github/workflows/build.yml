@@ -18,7 +18,7 @@ jobs:
           - { os: macos-14,       plat: macosx_11_0_arm64,  lib: libvspk.dylib }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Dependencias de Linux
         if: runner.os == 'Linux'
         run: >
@@ -27,7 +27,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lib-${{ matrix.plat }}
           path: target/release/${{ matrix.lib }}
@@ -43,8 +43,8 @@ jobs:
           - { os: macos-14,       plat: macosx_11_0_arm64 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
         with:
           name: lib-${{ matrix.plat }}
           path: python/src/vspk/_lib
@@ -55,7 +55,7 @@ jobs:
         working-directory: python
         env:
           VSPK_PLAT: ${{ matrix.plat }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel-${{ matrix.plat }}
           path: python/dist/*.whl
