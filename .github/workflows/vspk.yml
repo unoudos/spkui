@@ -36,6 +36,18 @@ jobs:
       - name: Compilar
         run: cargo build --release
 
+      - name: Ejemplo en C (c/ui/demo_ui.c) - Linux y macOS
+        if: runner.os != 'Windows'
+        run: ./c/ui/compila.sh
+
+      - name: Ejemplo en C (c/ui/demo_ui.c) - Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: gcc c/ui/demo_ui.c -Ic/ui target/release/vspk.dll -o c/ui/demo_ui.exe
+
+      - name: Comprobar vocabulario de la capa UI (check_ui.js)
+        run: node c/ui/check_ui.js
+
       - name: Humo (Linux, con pantalla virtual)
         if: startsWith(matrix.os, 'ubuntu')
         continue-on-error: true
