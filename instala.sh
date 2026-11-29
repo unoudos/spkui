@@ -50,3 +50,25 @@ echo
 echo "Listo: target/release/libvspk.$EXT"
 echo "Ahora:  c/ui/compila.sh  (ejemplo en C)   ·   python/examples/ui_contador.py   ·   go/compila.txt"
 echo "Opcional según lo que uses: Python 3, Go, PHP, Julia, V. (Bun ya queda instalado; reabre la terminal para tenerlo en el PATH.)"
+
+# 5) Android (opcional):  ./instala.sh android
+#    Deja JDK 17 + Android SDK (plataforma 35, build-tools) para compilar vspk-android y los .apk de Spork (#@kt).
+#    Gradle y el plugin de Kotlin los descarga solo el gradlew del proyecto.
+if [ "${1:-}" = "android" ]; then
+  echo "== Android: JDK 17 y SDK"
+  if [ "$OS" = "Linux" ] && command -v apt-get >/dev/null; then sudo apt-get install -y openjdk-17-jdk unzip
+  elif [ "$OS" = "Darwin" ]; then command -v brew >/dev/null && brew install --quiet openjdk@17 || echo "Instala JDK 17 (brew install openjdk@17)"
+  fi
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+  if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+    mkdir -p "$ANDROID_HOME/cmdline-tools"
+    P=linux; [ "$OS" = "Darwin" ] && P=mac
+    curl -fL "https://dl.google.com/android/repository/commandlinetools-${P}-11076708_latest.zip" -o /tmp/cmdtools.zip
+    unzip -q -o /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+    rm -rf "$ANDROID_HOME/cmdline-tools/latest"; mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+  fi
+  yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+  "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+  echo "Listo. En vspk-android crea local.properties con:  sdk.dir=$ANDROID_HOME"
+  echo "Compilar:  cd ../vspk-android && ./gradlew assembleDebug"
+fi

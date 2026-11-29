@@ -37,4 +37,17 @@ echo.
 echo Listo: target\release\vspk.dll
 echo Ahora:  c\ui\compila.cmd  (ejemplo en C)  -  python\examples\ui_contador.py  -  go\compila.txt
 echo Opcional segun lo que uses: Python 3, Go, PHP, Julia, V. (Si Bun se acaba de instalar, abre otra ventana para tenerlo en el PATH.)
+if /i not "%~1"=="android" goto fin
+echo == Android: JDK 17 y SDK
+winget install -e --id Microsoft.OpenJDK.17 --accept-source-agreements --accept-package-agreements
+if "%ANDROID_HOME%"=="" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+if not exist "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" (
+  mkdir "%ANDROID_HOME%\cmdline-tools" 2>nul
+  powershell -NoProfile -Command "Invoke-WebRequest https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip -OutFile $env:TEMP\cmdtools.zip; Expand-Archive -Force $env:TEMP\cmdtools.zip '%ANDROID_HOME%\cmdline-tools'; if (Test-Path '%ANDROID_HOME%\cmdline-tools\latest') { Remove-Item -Recurse -Force '%ANDROID_HOME%\cmdline-tools\latest' }; Rename-Item '%ANDROID_HOME%\cmdline-tools\cmdline-tools' latest"
+)
+echo y| call "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" --licenses >nul
+call "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+echo Listo. En vspk-android, local.properties:  sdk.dir=%ANDROID_HOME:\=\\%
+echo Compilar:  cd ..\vspk-android ^&^& gradlew.bat assembleDebug
+:fin
 pause
