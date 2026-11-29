@@ -33,7 +33,15 @@ if ! command -v cargo >/dev/null; then
   . "$HOME/.cargo/env"
 fi
 
-# 3) Compilar la librería y el ejecutable
+# 3) Bun (bindings de TS, IDE de Spork y targets #@kt, #@rs y python)
+if ! command -v bun >/dev/null; then
+  echo "== Instalando Bun"
+  curl -fsSL https://bun.sh/install | bash
+  export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"; export PATH="$BUN_INSTALL/bin:$PATH"
+fi
+[ -f ts/package.json ] && (cd ts && bun install) || true
+
+# 4) Compilar la librería y el ejecutable
 echo "== cargo build --release"
 cargo build --release
 
@@ -41,4 +49,4 @@ EXT=so; [ "$OS" = "Darwin" ] && EXT=dylib
 echo
 echo "Listo: target/release/libvspk.$EXT"
 echo "Ahora:  c/ui/compila.sh  (ejemplo en C)   ·   python/examples/ui_contador.py   ·   go/compila.txt"
-echo "Opcional según lo que uses: Python 3, Go, Bun/Node (ts), PHP, Julia, V."
+echo "Opcional según lo que uses: Python 3, Go, PHP, Julia, V. (Bun ya queda instalado; reabre la terminal para tenerlo en el PATH.)"

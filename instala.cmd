@@ -26,11 +26,15 @@ echo == gcc para los ejemplos en C (opcional)
 where gcc >nul 2>&1
 if errorlevel 1 winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT --accept-source-agreements --accept-package-agreements
 
+echo == Bun (bindings de TS, IDE de Spork y targets kt, rs y python)
+where bun >nul 2>&1
+if errorlevel 1 winget install -e --id Oven-sh.Bun --accept-source-agreements --accept-package-agreements
+
 echo == cargo build --release
 cargo build --release || (echo Fallo al compilar & pause & exit /b 1)
 
 echo.
 echo Listo: target\release\vspk.dll
 echo Ahora:  c\ui\compila.cmd  (ejemplo en C)  -  python\examples\ui_contador.py  -  go\compila.txt
-echo Opcional segun lo que uses: Python 3, Go, Bun/Node (ts), PHP, Julia, V.
+echo Opcional segun lo que uses: Python 3, Go, PHP, Julia, V. (Si Bun se acaba de instalar, abre otra ventana para tenerlo en el PATH.)
 pause
