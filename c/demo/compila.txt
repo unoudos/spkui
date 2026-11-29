@@ -1,0 +1,8 @@
+Primero: cargo build --release   (en la carpeta vspk-dll)
+
+Linux:      gcc demo_contador.c -I. -L../target/release -lvspk -Wl,-rpath,../target/release -o demo
+Windows/MinGW:  gcc demo_contador.c -I. ../target/release/vspk.dll -o demo.exe      (vspk.dll junto al exe al ejecutar)
+Windows/MSVC:   cl demo_contador.c /I. ../target/release/vspk.dll.lib                (cargo la genera con la DLL)
+
+Si no quieres enlazar, carga la DLL en tiempo de ejecución con LoadLibrary/GetProcAddress (Windows) o dlopen/dlsym (Linux)
+y usa las mismas 6 funciones de vspk_dll.h.

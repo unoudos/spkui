@@ -1,0 +1,99 @@
+# Receptor de frecuencias (equivalente a demo_ui.c y a los demás ui_frecuencias) con `window`.   spork run ui_frecuencias.spk
+import "web"
+
+window "Receptor", 520, 680 {
+  card {
+    h3 "Sintonía"
+    bind "freq", "Frecuencia: {} MHz", dec: 1
+    slider "freq", 430, 440, value: 433.9, step: 0.1
+    bind "gain", "Ganancia: {} dB", dec: 0
+    slider "gain", 0, 100, value: 40, step: 1
+    progress "gain"
+  }
+  row {
+    select "modo", "fm=FM|am=AM|usb=USB"
+    checkbox "avg", "Promediar"
+  }
+  row { bind "estado", "Estado: {}" }
+  plot "espectro", height: 200, ymin: -100, ymax: -30, points: 256
+  row {
+    button "barrido", "Barrido"
+    button "reset", "Reset", variant: "outlined"
+  }
+  state "estado", "listo"
+}
+
+N = 256
+freq = 433.9
+gain = 40
+barriendo = false
+promediar = false
+paso = 0              # el barrido cuenta pasos enteros (430 + paso*0.1): sin deriva de flotantes
+prom = nil            # media móvil exponencial de las últimas pasadas
+
+# Un pico en la frecuencia elegida (su altura depende de la ganancia) más ruido; ventana 430–440 MHz.
+def espectro() {
+  global prom
+  out = []
+  for i in 0...N {
+    f = 430 + 10 * i / (N - 1)
+    pico = exp(-(((f - freq) / 0.15) ** 2))
+    out.push(-90 + gain * 0.5 * pico + rand() * 4)
+  }
+  if promediar {                       # con «Promediar» el ruido baja y el pico se estabiliza
+    if prom == nil { prom = out } else { prom = prom.map(fn(a, i) { 0.8 * a + 0.2 * out[i] }) }
+    out = prom
+  } else {
+    prom = nil
+  }
+  ui.plot_data("espectro", out)
+}
+
+ui.on("ui:ready", fn() { espectro() })
+ui.on("freq", fn(v) { global freq; freq = v; espectro() })
+ui.on("gain", fn(v) { global gain; gain = v; espectro() })
+
+ui.on("barrido", fn() {                # pulsa: empieza a barrer 430→440; otra vez: para
+  global barriendo, paso, freq
+  barriendo = !barriendo
+  if barriendo {
+    paso = 0
+    freq = 430
+    ui.every("tick", 40)               # temporizador en la página: llega "tick" cada 40 ms
+    ui.set("estado", "barriendo…")
+  } else {
+    ui.cancel("tick")
+    ui.set("estado", "barrido parado")
+  }
+})
+
+ui.on("tick", fn() {
+  global barriendo, paso, freq
+  paso = paso + 1
+  freq = round(430 + paso * 0.1, 1)
+  if paso >= 100 {
+    barriendo = false
+    ui.cancel("tick")
+    ui.set("estado", "barrido terminado")
+  }
+  ui.set("freq", freq)
+  espectro()
+})
+
+ui.on("reset", fn() {
+  global barriendo, freq, prom
+  barriendo = false
+  prom = nil
+  ui.cancel("tick")
+  freq = 433.9
+  ui.set("freq", freq)
+  espectro()
+})
+
+ui.on("modo", fn(v) { ui.set("estado", "modo #{v}") })
+ui.on("avg", fn(v) {
+  global promediar, prom
+  promediar = v
+  prom = nil
+  ui.set("estado", if v { "promediado ON" } else { "promediado OFF" })
+})

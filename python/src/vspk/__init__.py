@@ -20,52 +20,38 @@ def _find():
     cands = ([env] if env else []) + [os.path.join(here, "_lib", n) for n in names] + \
             [os.path.join(here, n) for n in names] + \
             [os.path.join(here, "..", "..", "..", "target", "release", n) for n in names]   # desarrollo: cargo build
-    if sys.platform == 'win32': cands += [os.path.join(d, 'vspk.dll') for d in (r'C:\spork', r'C:\spork_studio')]   # instalación habitual
     for c in cands:
         if c and os.path.exists(c):
             return c
     raise FileNotFoundError("No encuentro la librería de vspk; pon VSPK_DLL=ruta (o instala la wheel de tu sistema)")
 
-try:
-    _lib = ctypes.CDLL(_find()); _err = None
-except FileNotFoundError as e:   # sin librería: solo funciona vspk.ui (que usa vspk.exe)
-    _lib = None; _err = e
-if _lib:
-    _CB = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p)
-    _lib.vspk_version.restype = ctypes.c_char_p
-    _lib.vspk_set_message_callback.argtypes = [_CB, ctypes.c_void_p]
-    _lib.vspk_eval.argtypes = [ctypes.c_char_p]
-    _lib.vspk_run_html.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32,
-                                   ctypes.c_char_p, ctypes.c_uint32]
-    _lib.vspk_open.argtypes = [ctypes.c_char_p, ctypes.c_uint32]
+_lib = ctypes.CDLL(_find())
+_CB = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p)
+_lib.vspk_version.restype = ctypes.c_char_p
+_lib.vspk_set_message_callback.argtypes = [_CB, ctypes.c_void_p]
+_lib.vspk_eval.argtypes = [ctypes.c_char_p]
+_lib.vspk_run_html.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32,
+                               ctypes.c_char_p, ctypes.c_uint32]
+_lib.vspk_open.argtypes = [ctypes.c_char_p, ctypes.c_uint32]
 _keep = []   # el callback tiene que seguir vivo mientras la librería lo pueda llamar
 
-def _need():
-    if _lib is None: raise _err
-    return _lib
-
 def version():
-    _need()
     return _lib.vspk_version().decode()
 
 def on_message(fn):
     """fn(nombre: str, datos: str). Se llama en el hilo del bucle de la ventana."""
-    _need()
     cb = _CB(lambda n, d, _u: fn(n.decode("utf-8", "replace"), d.decode("utf-8", "replace")))
     _keep.append(cb)
     _lib.vspk_set_message_callback(cb, None)
 
 def eval(js):
-    _need()
     return _lib.vspk_eval(js.encode("utf-8"))
 
 def close():
-    _need()
     return _lib.vspk_close()
 
 def run(html, title="vspk", width=800, height=600, base_dir=".", flags=0):
     """Abre la ventana y NO vuelve hasta que se cierra. Llamar desde el hilo principal."""
-    _need()
     return _lib.vspk_run_html(html.encode("utf-8"), title.encode("utf-8"), width, height,
                               base_dir.encode("utf-8"), flags)
 
@@ -73,5 +59,4 @@ def run(html, title="vspk", width=800, height=600, base_dir=".", flags=0):
 def open(path, flags=0):
     """Abre un .htv / .spk / .wsk en este proceso (sin vspk.exe) y NO vuelve hasta que se cierra.
     Si el archivo trae código Spork hace falta spork.exe en el PATH o SPORK_EXE=ruta."""
-    _need()
     return _lib.vspk_open(os.fspath(path).encode("utf-8"), flags)

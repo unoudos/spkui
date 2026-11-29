@@ -1,0 +1,15 @@
+# Contador con `window` (Spork).   spork run ui_contador.spk
+import "web"
+
+window "Contador", 360, 260 {
+  h1 "Contador"
+  bind "n", "Valor: {}"
+  row {
+    button "mas", "+1"
+    button "reset", "Reset", variant: "outlined"
+  }
+  state "n", 0
+}
+
+ui.on("mas",   fn() { ui.set("n", ui.get("n") + 1) })
+ui.on("reset", fn() { ui.set("n", 0) })

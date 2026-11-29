@@ -589,10 +589,13 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     return;
                 }
 
-                // GET /spork.css y /spork.js (también .min) → incrustados en el exe (los usa Spork Studio)
-                if matches!(path, "/spork.css" | "/spork.min.css" | "/spork.js" | "/spork.min.js") {
+                // GET /spork.css, /spork.js (también .min) y /ui.js → incrustados en el exe (los usa Spork Studio)
+                if matches!(path, "/spork.css" | "/spork.min.css" | "/spork.js" | "/spork.min.js" | "/ui.js") {
                     let (ct, body): (&str, &str) = if path.ends_with(".css") {
                         ("text/css; charset=utf-8", include_str!("spork.min.css"))
+                    } else if path == "/ui.js" {
+                        // capa de widgets (vspk_ui.h, vspk.ui de Python…): renderer único, ya no hace falta junto al exe
+                        ("application/javascript; charset=utf-8", include_str!("../c/ui/ui.js"))
                     } else {
                         ("application/javascript; charset=utf-8", include_str!("spork.min.js"))
                     };
@@ -645,6 +648,11 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                 } else {
                     file_path_primary
                 };
+                // Sin icono que servir: 204 sin ruido (antes salía un 404 y una línea "serving" en cada arranque)
+                if is_favicon && !file_path.exists() {
+                    let _ = stream.write_all(b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
+                    return;
+                }
                 eprintln!("[vspk] serving: {:?}", file_path);
 
                 match std::fs::read(&file_path) {

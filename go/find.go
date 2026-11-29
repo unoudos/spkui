@@ -27,9 +27,6 @@ func findLib() (string, error) {
 	}
 	cands = append(cands, filepath.Join("lib", name), filepath.Join("..", "target", "release", name),
 		filepath.Join("..", "..", "target", "release", name), filepath.Join("..", "..", "..", "target", "release", name))
-	if runtime.GOOS == "windows" { // instalaciones habituales de Spork
-		cands = append(cands, `C:\spork\`+name, `C:\spork_studio\`+name)
-	}
 	for _, c := range cands {
 		if c == "" {
 			continue

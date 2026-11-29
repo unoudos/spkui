@@ -1908,7 +1908,357 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 .focus\\:ring-1:focus{box-shadow:0 0 0 1px #8b5cf6}.focus\\:ring-violet-500:focus{--tw-ring:#8b5cf6}
 /* tarjetas dentro de una fila: se reparten el ancho en vez de ocupar cada una la l\xEDnea entera */
 .sz-row>.sz-card{width:auto;flex:1 1 0;min-width:0}
-`;var A={sporkJs:"",sporkCss:"",chart:""},setAssets=a=>{Object.assign(A,a)};setAssets({sporkJs:spork_default,sporkCss:spork_default2});var UNICODE_LETTER=/^\p{L}$/u;function isAlpha(c){let code=c.charCodeAt(0);return code>=65&&code<=90||code>=97&&code<=122||code===95||code===36||code===64?!0:code>127&&UNICODE_LETTER.test(c)}function isAlNum(c){return isAlpha(c)||isDigit(c)}function isDigit(c){let code=c.charCodeAt(0);return code>=48&&code<=57}function isIdentSuffix(c){return c==="?"||c==="!"}function isWhitespace(c){return c===" "||c==="	"||c==="\r"}var KEYWORDS=new Set(["def","class","struct","enum","if","else","elif","return","and","or","not","while","case","when","otherwise","for","in","pass","begin","rescue","ensure","do","then","foreach","unless","until","break","next","continue","loop","yield","import","from","as","async","await","is","try","except","finally","global","fn","new","let","mut"]),BOOLS=new Set(["true","false","True","False"]),NILS=new Set(["nil","None","null"]),KEYWORD_ALIASES={foreach:"for",continue:"next",begin:"try",rescue:"except",ensure:"finally",catch:"except",fn:"def"},TWO_CHAR_OPS={"++":"INC_DEC","--":"INC_DEC","**":"OPERATOR","//":"OPERATOR","==":"OPERATOR","!=":"OPERATOR",">=":"OPERATOR","<=":"OPERATOR","&&":"OPERATOR","||":"OPERATOR","+=":"OPERATOR","-=":"OPERATOR","*=":"OPERATOR","/=":"OPERATOR","%=":"OPERATOR","&=":"OPERATOR","|=":"OPERATOR","^=":"OPERATOR","<<":"OPERATOR",">>":"OPERATOR","->":"ARROW","=>":"FAT_ARROW","|>":"PIPE","..":"RANGE"};function isOperatorChar(c){return c==="="||c==="+"||c==="-"||c==="*"||c==="/"||c==="<"||c===">"||c==="!"||c==="%"||c==="&"||c==="^"||c==="?"}function tokenize(code){let tokens=[],comments=[],isOwn=()=>{let t=tokens[tokens.length-1];return!t||t.type==="NEWLINE"||t.line<line},line=1,i=0,len=code.length;for(;i<len;){let ch=code[i];if(ch===`
+`;var ui_default=`/* ui.js \u2014 renderizador de widgets para vspk (una sola capa para C, Python, V, PHP, JS, Go\u2026).
+ *
+ * Los lenguajes NO escriben HTML: mandan un \xE1rbol (JSON) con nombres de HTML y este fichero lo pinta con spork.css.
+ *   Ui.build({ theme, primary, state:{clave:valor}, c:[ {t:"input", id:"freq", type:"range", min:430, max:440}, \u2026 ] })
+ *
+ * El VOCABULARIO (etiquetas y atributos) est\xE1 definido una sola vez, en SCHEMA. De ah\xED salen:
+ *   \xB7 el validador (atributo mal escrito \u2192 error con sugerencia),
+ *   \xB7 la conversi\xF3n de tipos (los bindings pueden mandar todo como texto: "430" \u2192 430),
+ *   \xB7 y la tabla de UI.md (check_ui.js comprueba que documento y esquema coinciden).
+ *
+ * Reglas: \`id\` \xFAnico por widget y es el nombre del evento que llega al programa: vspk_emit(id, {v: valor}).
+ *         input/select crean un estado con su id; \`bind\` lo leen otros widgets (se resuelve aqu\xED, sin viaje al programa).
+ * Desde el programa (vspk_eval): Ui.set(clave, valor) \xB7 Ui.plot(id, [..]) \xB7 Ui.push(id, v) \xB7 Ui.every(nombre, ms) \xB7 Ui.cancel(nombre)
+ * Programa dentro de la propia p\xE1gina (Spork): Ui.on(id, fn) recibe los eventos aqu\xED, sin vspk_emit.
+ * Avisos al programa: vspk_emit("ui:error", {v:"\u2026"}) y vspk_emit("ui:warn", \u2026).
+ */
+(function (g) {
+  "use strict";
+
+  /* \u2550\u2550 1. VOCABULARIO \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+   * tipos de atributo: "str" | "num" | "bool" | "opts" | "any" | [valores permitidos]
+   * \`box\`: admite hijos (c).  \`req\`: atributos obligatorios.  \`html\`: existe en HTML (false = a\xF1adido propio). */
+  var COMMON = { id: "str", "class": "str", style: "str" };
+  var TEXT = { text: "str", bind: "str", dec: "num" };
+  var SCHEMA = {
+    div:      { html: true,  box: true,  attrs: {} },
+    row:      { html: false, box: true,  attrs: { align: ["start", "center", "end"] } },
+    col:      { html: false, box: true,  attrs: {} },
+    card:     { html: false, box: true,  attrs: {} },
+    h1:       { html: true,  attrs: TEXT },
+    h2:       { html: true,  attrs: TEXT },
+    h3:       { html: true,  attrs: TEXT },
+    p:        { html: true,  attrs: TEXT },
+    span:     { html: true,  attrs: TEXT },
+    hr:       { html: true,  attrs: {} },
+    button:   { html: true,  attrs: { text: "str", variant: ["filled", "outlined", "text", "danger"], size: ["sm", "lg"], disabled: "bool" } },
+    input:    { html: true,  req: ["id"], attrs: {
+                  type: ["range", "text", "number", "password", "checkbox"], value: "any", checked: "bool",
+                  min: "num", max: "num", step: "num", placeholder: "str", disabled: "bool", live: "bool", text: "str" } },
+    select:   { html: true,  req: ["id", "options"], attrs: { options: "opts", value: "str", disabled: "bool" } },
+    progress: { html: true,  req: ["bind"], attrs: { bind: "str", min: "num", max: "num" } },
+    canvas:   { html: true,  req: ["id"], attrs: { width: "num", height: "num" } },
+    alert:    { html: false, attrs: { text: "str", bind: "str", dec: "num", variant: ["success", "warning", "error"] } },
+    plot:     { html: false, req: ["id"], attrs: { height: "num", ymin: "num", ymax: "num", points: "num" } },
+    html:     { html: false, attrs: { html: "str", text: "str" } }
+  };
+
+  /* \u2550\u2550 2. VALIDACI\xD3N Y CONVERSI\xD3N \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+  function lev(a, b) {                                          // distancia de edici\xF3n con transposici\xF3n (stpe \u2192 step = 1)
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [i]; }
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  function closest(word, list) {
+    var best = null, bd = 3;
+    list.forEach(function (w) { var d = lev(String(word).toLowerCase(), w); if (d < bd) { bd = d; best = w; } });
+    return best;
+  }
+  function hint(word, list) { var s = closest(word, list); return s ? ' \xBFQuisiste decir "' + s + '"?' : ""; }
+
+  function parseOpts(v) {                                       // "a=Uno|b=Dos" o [["a","Uno"],\u2026]
+    if (Array.isArray(v)) return v.map(function (o) { return Array.isArray(o) ? [String(o[0]), String(o[1] == null ? o[0] : o[1])] : [String(o), String(o)]; });
+    return String(v).split("|").filter(function (s) { return s.length; }).map(function (s) {
+      var i = s.indexOf("="); return i < 0 ? [s, s] : [s.slice(0, i), s.slice(i + 1)];
+    });
+  }
+  function coerce(v, kind) {                                    // devuelve {v} o {err}
+    if (kind === "str") return { v: String(v) };
+    if (kind === "num") { var x = typeof v === "number" ? v : (v === "" ? NaN : Number(v)); return isFinite(x) ? { v: x } : { err: "debe ser un n\xFAmero (recib\xED " + JSON.stringify(v) + ")" }; }
+    if (kind === "bool") {
+      if (v === true || v === 1 || v === "" || /^(true|1|yes|on)$/i.test(String(v))) return { v: true };
+      if (v === false || v === 0 || /^(false|0|no|off)$/i.test(String(v))) return { v: false };
+      return { err: "debe ser true o false (recib\xED " + JSON.stringify(v) + ")" };
+    }
+    if (kind === "opts") { var o = parseOpts(v); return o.length ? { v: o } : { err: "no tiene ninguna opci\xF3n (formato \\"valor=Texto|valor=Texto\\")" }; }
+    if (kind === "any") return { v: v };
+    if (Array.isArray(kind)) return kind.indexOf(String(v)) >= 0 ? { v: String(v) } : { err: "valor no v\xE1lido " + JSON.stringify(v) + "; admite: " + kind.join(", ") + hint(v, kind) };
+    return { v: v };
+  }
+  function label(n, idx) { return "<" + n.t + (n.id ? " id=" + n.id : "") + ">" + (n.id ? "" : " n\xBA " + (idx + 1)); }
+
+  /* Recorre el \xE1rbol: devuelve una copia normalizada y la lista de problemas [{level, msg}]. */
+  function check(tree) {
+    var issues = [], ids = {}, keys = {}, binds = [];
+    function err(m) { issues.push({ level: "error", msg: m }); }
+    function warn(m) { issues.push({ level: "warn", msg: m }); }
+    Object.keys(tree.state || {}).forEach(function (k) { keys[k] = 1; });
+
+    function walk(list) {
+      var out = [];
+      (list || []).forEach(function (raw, idx) {
+        var n = {}, def = SCHEMA[raw && raw.t];
+        if (!def) {
+          err("etiqueta desconocida <" + (raw && raw.t) + ">." + hint(raw && raw.t, Object.keys(SCHEMA)));
+          return;
+        }
+        var tag = raw.t, where = label(raw, idx);
+        n.t = tag;
+        Object.keys(raw).forEach(function (k) {
+          if (k === "t") return;
+          if (k === "c") { if (def.box) n.c = walk(raw.c); else err(where + ": una etiqueta <" + tag + "> no admite hijos."); return; }
+          var kind = def.attrs[k] !== undefined ? def.attrs[k] : COMMON[k];
+          if (kind === undefined) {
+            err(where + ': atributo desconocido "' + k + '".' + hint(k, Object.keys(def.attrs).concat(Object.keys(COMMON))));
+            return;
+          }
+          var r = coerce(raw[k], kind);
+          if (r.err) err(where + ': "' + k + '" ' + r.err); else n[k] = r.v;
+        });
+        (def.req || []).forEach(function (k) { if (n[k] === undefined) err(where + ': falta el atributo obligatorio "' + k + '".'); });
+        if (n.id !== undefined) {
+          if (!/^[A-Za-z0-9_.:\\-]+$/.test(n.id)) err(where + ': id "' + n.id + '" no v\xE1lido (solo letras, n\xFAmeros y _ . : -).');
+          if (ids[n.id]) err("id repetido: \\"" + n.id + "\\" (cada widget necesita un id \xFAnico).");
+          ids[n.id] = 1;
+        }
+        if (tag === "input" || tag === "select") { if (n.id) keys[n.id] = 1; }
+        if (tag === "input") {
+          var ty = n.type || "text";
+          if (ty === "range" && n.min !== undefined && n.max !== undefined && !(n.min < n.max)) err(where + ": min (" + n.min + ") debe ser menor que max (" + n.max + ").");
+          if (n.step !== undefined && !(n.step > 0)) err(where + ": step debe ser mayor que 0.");
+          if (ty !== "range" && ty !== "number" && (n.min !== undefined || n.max !== undefined || n.step !== undefined)) warn(where + ": min/max/step solo tienen efecto con type=range o number.");
+          if (ty === "checkbox" && n.value !== undefined) warn(where + ": un checkbox usa \\"checked\\", no \\"value\\".");
+        }
+        if (tag === "button" && !n.id) warn(where + ": sin id, el programa no recibir\xE1 su evento.");
+        if (n.bind !== undefined) binds.push([where, n.bind]);
+        if (tag === "html" && n.html === undefined) n.html = n.text || "";
+        out.push(n);
+      });
+      return out;
+    }
+    var c = walk(tree.c);
+    binds.forEach(function (b) {
+      if (!keys[b[1]]) warn(b[0] + ': bind="' + b[1] + '" no corresponde a ning\xFAn input/select ni a un estado inicial.' + hint(b[1], Object.keys(keys)));
+    });
+    return { tree: { theme: tree.theme, primary: tree.primary, state: tree.state || {}, c: c }, issues: issues };
+  }
+
+  /* \u2550\u2550 3. ESTADO (usa Spork si est\xE1; si no, un almac\xE9n m\xEDnimo con el mismo contrato) \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+  var store = (g.__state = g.__state || {}), watchers = {};
+  function get(k) { return store[k]; }
+  function set(k, v) {
+    if (Object.is(store[k], v)) return v;
+    if (g.Spork && g.Spork.set) g.Spork.set(k, v); else store[k] = v;
+    (watchers[k] || []).slice().forEach(function (fn) { fn(v); });
+    return v;
+  }
+  function watch(k, fn) { (watchers[k] = watchers[k] || []).push(fn); fn(get(k)); }
+
+  var hnd = {};                                                  // manejadores locales: Ui.on(id, fn) \u2014 el programa corre en la propia p\xE1gina (Spork)
+  function emit(id, v) {
+    var f = hnd[id] || (id.indexOf("ui:") !== 0 && hnd["*"] ? function (x) { hnd["*"](id, x); } : null);
+    if (f) { try { f(v); } catch (e) { if (g.console) console.error("[ui] error en manejador de " + id + ":", e); } return; }
+    var d = v === undefined ? {} : { v: v };
+    if (typeof g.vspk_emit === "function") g.vspk_emit(id, d);
+    else if (g.console && id.indexOf("ui:") !== 0) console.log("[ui] evento", id, d);
+  }
+  function report(issues) {
+    issues.forEach(function (i) {
+      if (g.console) (i.level === "error" ? console.error : console.warn)("[ui] " + i.msg);
+      emit("ui:" + i.level, i.msg);
+    });
+  }
+
+  /* \u2550\u2550 4. DOM \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550 */
+  function mk(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function fmt(tpl, v, dec) {                                   // "Valor: {} MHz"
+    if (typeof v === "number" && dec != null && dec >= 0) v = v.toFixed(dec);
+    if (v === undefined || v === null) v = "";
+    return tpl == null ? String(v) : String(tpl).replace("{}", String(v));
+  }
+  function bindText(el, n) {
+    if (n.bind == null) { el.textContent = n.text == null ? "" : n.text; return; }
+    watch(n.bind, function (v) { el.textContent = fmt(n.text, v, n.dec); });
+  }
+
+  /* Gr\xE1fica de l\xEDneas simple (canvas) */
+  var plots = {};
+  function cssVar(name, dflt) { var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || dflt; }
+  function drawPlot(p) {
+    var cv = p.cv, dpr = g.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var c = cv.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    var d = p.data, n = d.length, lo = p.ymin, hi = p.ymax, i;
+    if (lo == null || hi == null || lo === hi) {                // autoescala
+      lo = Infinity; hi = -Infinity;
+      for (i = 0; i < n; i++) { if (d[i] < lo) lo = d[i]; if (d[i] > hi) hi = d[i]; }
+      if (!isFinite(lo)) { lo = 0; hi = 1; }
+      if (lo === hi) { lo -= 1; hi += 1; }
+    }
+    c.strokeStyle = cssVar("--sz-on-surface", "#888"); c.globalAlpha = 0.15; c.lineWidth = 1;
+    for (var k = 1; k < 4; k++) { var gy = Math.round(h * k / 4) + 0.5; c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
+    c.globalAlpha = 1;
+    if (n < 2) return;
+    c.strokeStyle = cssVar("--sz-primary", "#6200ee"); c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+    var padY = 10, padX = 6;                                     // margen interior: la l\xEDnea nunca roza el borde de la tarjeta
+    for (i = 0; i < n; i++) {
+      var t = (d[i] - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t;   // fuera de rango: se aplana en el borde del eje
+      var x = padX + (w - 2 * padX) * i / (n - 1), y = h - padY - t * (h - 2 * padY);
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  function schedule(p) { if (p.raf) return; p.raf = requestAnimationFrame(function () { p.raf = 0; drawPlot(p); }); }
+
+  /* Constructores (reciben el nodo YA validado y convertido) */
+  var B = {};
+  ["h1", "h2", "h3", "p", "span"].forEach(function (t) { B[t] = function (n, parent) { var e = mk(t, "", parent); bindText(e, n); return e; }; });
+  B.hr = function (n, parent) { return mk("hr", "sz-divider", parent); };
+  function box(style, cls) {
+    return function (n, parent, build) {
+      var e = mk("div", cls, parent); e.style.cssText = style;
+      (n.c || []).forEach(function (ch) { build(ch, e); });
+      return e;
+    };
+  }
+  B.div  = box("display:flex;flex-direction:column;gap:.75rem;width:100%", "");
+  B.col  = box("display:flex;flex-direction:column;gap:.75rem;width:100%", "sz-col");
+  B.row  = function (n, parent, build) {                        // por defecto centrada (aspecto de app m\xF3vil); align=start la lleva a la izquierda
+    var e = mk("div", "sz-row", parent), J = { start: "flex-start", center: "center", end: "flex-end" };
+    e.style.cssText = "display:flex;flex-direction:row;gap:.75rem;align-items:center;flex-wrap:wrap;justify-content:" + J[n.align || "center"];
+    (n.c || []).forEach(function (ch) { build(ch, e); });
+    return e;
+  };
+  B.card = box("display:flex;flex-direction:column;gap:.75rem", "sz-card");
+
+  B.button = function (n, parent) {
+    var e = mk("button", "sz-btn sz-btn-" + (n.variant || "filled") + (n.size ? " sz-btn-" + n.size : ""), parent);
+    e.type = "button"; if (n.id) e.id = n.id; if (n.disabled) e.disabled = true;
+    bindText(e, n);
+    e.addEventListener("click", function () { if (n.id) emit(n.id); });
+    return e;
+  };
+  B.input = function (n, parent) {
+    var ty = n.type || "text", e, host;
+    function wire(readFn, writeFn, evt) {
+      watch(n.id, function (v) { writeFn(e, v); });
+      e.addEventListener(evt, function () { var v = readFn(e); set(n.id, v); emit(n.id, v); });
+    }
+    function writeVal(el, v) { if (v != null && String(el.value) !== String(v)) el.value = v; }
+    if (ty === "checkbox") {
+      host = mk("label", "", parent); host.style.cssText = "display:inline-flex;align-items:center;gap:.5rem;cursor:pointer";
+      e = mk("input", "", host); e.type = "checkbox";
+      mk("span", "", host).textContent = n.text || "";
+      wire(function (x) { return x.checked; }, function (x, v) { x.checked = !!v; }, "change");
+    } else if (ty === "range") {
+      host = mk("div", "", parent); host.style.width = "100%";
+      e = mk("input", "", host); e.type = "range"; e.style.width = "100%";
+      e.min = n.min !== undefined ? n.min : 0; e.max = n.max !== undefined ? n.max : 100; e.step = n.step !== undefined ? n.step : "any";
+      wire(function (x) { return Number(x.value); }, writeVal, n.live === false ? "change" : "input");
+    } else {
+      host = e = mk("input", "sz-input", parent); e.type = ty;
+      if (n.placeholder) e.placeholder = n.placeholder;
+      if (ty === "number") { if (n.min !== undefined) e.min = n.min; if (n.max !== undefined) e.max = n.max; if (n.step !== undefined) e.step = n.step; }
+      wire(function (x) { return ty === "number" ? Number(x.value) : x.value; }, writeVal, n.live ? "input" : "change");
+    }
+    e.id = n.id; if (n.disabled) e.disabled = true;
+    return host;
+  };
+  B.select = function (n, parent) {
+    var e = mk("select", "sz-select", parent); e.id = n.id; if (n.disabled) e.disabled = true;
+    n.options.forEach(function (o) { var op = mk("option", "", e); op.value = o[0]; op.textContent = o[1]; });
+    watch(n.id, function (v) { if (v != null && e.value !== String(v)) e.value = v; });
+    e.addEventListener("change", function () { set(n.id, e.value); emit(n.id, e.value); });
+    return e;
+  };
+  B.progress = function (n, parent) {
+    var wrap = mk("div", "sz-progress", parent), bar = mk("div", "sz-progress-bar", wrap);
+    var lo = n.min !== undefined ? n.min : 0, hi = n.max !== undefined ? n.max : 100;
+    watch(n.bind, function (v) { var p = hi === lo ? 0 : (Number(v) - lo) / (hi - lo) * 100; bar.style.width = Math.max(0, Math.min(100, p || 0)) + "%"; });
+    return wrap;
+  };
+  B.alert = function (n, parent) { var e = mk("div", "sz-alert" + (n.variant ? " sz-alert-" + n.variant : ""), parent); bindText(e, n); return e; };
+  B.html = function (n, parent) { var e = mk("div", "", parent); e.innerHTML = n.html || ""; return e; };   // HTML propio del desarrollador
+  B.canvas = function (n, parent) { var e = mk("canvas", "", parent); e.id = n.id; e.width = n.width || 300; e.height = n.height || 150; return e; };
+  B.plot = function (n, parent) {
+    var cv = mk("canvas", "sz-card", parent); cv.id = n.id;
+    cv.style.cssText = "width:100%;height:" + (n.height || 160) + "px;padding:0;display:block";
+    var p = plots[n.id] = { cv: cv, data: [], ymin: n.ymin, ymax: n.ymax, max: n.points || 512, raf: 0 };
+    g.addEventListener("resize", function () { schedule(p); });
+    schedule(p); return cv;
+  };
+
+  function declare(list) {                                      // estado inicial impl\xEDcito de input/select
+    (list || []).forEach(function (n) {
+      if (n.t === "input" && !(n.id in store)) {
+        var ty = n.type || "text";
+        store[n.id] = ty === "checkbox" ? !!n.checked
+          : n.value !== undefined ? (ty === "range" || ty === "number" ? Number(n.value) : String(n.value))
+          : ty === "range" ? (n.min !== undefined ? n.min : 0) : ty === "number" ? 0 : "";
+      }
+      if (n.t === "select" && !(n.id in store)) store[n.id] = n.value !== undefined ? n.value : (n.options[0] ? n.options[0][0] : "");
+      if (n.c) declare(n.c);
+    });
+  }
+  function build(n, parent) {
+    var f = B[n.t], el = f(n, parent, build);
+    if (el && n["class"]) n["class"].split(/\\s+/).forEach(function (c) { if (c) el.classList.add(c); });
+    if (el && n.style) el.style.cssText += ";" + n.style;
+    return el;
+  }
+
+  g.Ui = {
+    schema: SCHEMA, common: COMMON,
+    validate: function (tree) { return check(tree).issues; },
+    build: function (tree) {
+      var res = check(tree); report(res.issues);                // se pinta igualmente lo que se pueda
+      tree = res.tree;
+      var root = document.getElementById("app") || document.body;
+      if (tree.theme === "dark") { document.documentElement.classList.add("sz-dark"); document.body.classList.add("sz-dark"); }
+      if (tree.primary) document.documentElement.style.setProperty("--sz-primary", tree.primary);
+      document.body.style.margin = "0";
+      root.style.cssText = "padding:16px;display:flex;flex-direction:column;gap:.75rem;box-sizing:border-box;min-height:100vh";
+      Object.keys(tree.state).forEach(function (k) { store[k] = tree.state[k]; });
+      declare(tree.c);
+      tree.c.forEach(function (n) { build(n, root); });
+      if (g.Spork && g.Spork.init) g.Spork.init(store);
+      emit("ui:ready");                                         // el programa ya puede llamar a Ui.set / Ui.plot / ui_plot_data
+    },
+    set: set, get: get,
+    plot: function (id, arr) { var p = plots[id]; if (!p) return; p.data = arr.slice(-p.max); schedule(p); },
+    push: function (id, v) {
+      var p = plots[id]; if (!p) return;
+      if (Array.isArray(v)) Array.prototype.push.apply(p.data, v); else p.data.push(v);
+      if (p.data.length > p.max) p.data.splice(0, p.data.length - p.max);
+      schedule(p);
+    },
+    // temporizador en la p\xE1gina (no bloquea al programa): cada \`ms\` llega el evento \`name\` (sin datos)
+    every: function (name, ms) {
+      Ui_cancel(name);
+      timers[name] = setInterval(function () { emit(name); }, Math.max(10, +ms || 100));
+    },
+    cancel: function (name) { Ui_cancel(name); },
+    // programa dentro de la p\xE1gina (Spork): Ui.on("freq", function (v) {\u2026}); "*" recibe (id, v) del resto; "ui:ready" = ventana construida
+    on: function (id, fn) { hnd[id] = fn; }
+  };
+  var timers = {};
+  function Ui_cancel(name) { if (timers[name] !== undefined) { clearInterval(timers[name]); delete timers[name]; } }
+})(window);
+`;var A={sporkJs:"",sporkCss:"",chart:"",uiJs:""},setAssets=a=>{Object.assign(A,a)};setAssets({sporkJs:spork_default,sporkCss:spork_default2,uiJs:ui_default});var UNICODE_LETTER=/^\p{L}$/u;function isAlpha(c){let code=c.charCodeAt(0);return code>=65&&code<=90||code>=97&&code<=122||code===95||code===36||code===64?!0:code>127&&UNICODE_LETTER.test(c)}function isAlNum(c){return isAlpha(c)||isDigit(c)}function isDigit(c){let code=c.charCodeAt(0);return code>=48&&code<=57}function isIdentSuffix(c){return c==="?"||c==="!"}function isWhitespace(c){return c===" "||c==="	"||c==="\r"}var KEYWORDS=new Set(["def","class","struct","enum","if","else","elif","return","and","or","not","while","case","when","otherwise","for","in","pass","begin","rescue","ensure","do","then","foreach","unless","until","break","next","continue","loop","yield","import","from","as","async","await","is","try","except","finally","global","fn","new","let","mut"]),BOOLS=new Set(["true","false","True","False"]),NILS=new Set(["nil","None","null"]),KEYWORD_ALIASES={foreach:"for",continue:"next",begin:"try",rescue:"except",ensure:"finally",catch:"except",fn:"def"},TWO_CHAR_OPS={"++":"INC_DEC","--":"INC_DEC","**":"OPERATOR","//":"OPERATOR","==":"OPERATOR","!=":"OPERATOR",">=":"OPERATOR","<=":"OPERATOR","&&":"OPERATOR","||":"OPERATOR","+=":"OPERATOR","-=":"OPERATOR","*=":"OPERATOR","/=":"OPERATOR","%=":"OPERATOR","&=":"OPERATOR","|=":"OPERATOR","^=":"OPERATOR","<<":"OPERATOR",">>":"OPERATOR","->":"ARROW","=>":"FAT_ARROW","|>":"PIPE","..":"RANGE"};function isOperatorChar(c){return c==="="||c==="+"||c==="-"||c==="*"||c==="/"||c==="<"||c===">"||c==="!"||c==="%"||c==="&"||c==="^"||c==="?"}function tokenize(code){let tokens=[],comments=[],isOwn=()=>{let t=tokens[tokens.length-1];return!t||t.type==="NEWLINE"||t.line<line},line=1,i=0,len=code.length;for(;i<len;){let ch=code[i];if(ch===`
 `){tokens.push({type:"NEWLINE",value:`
 `,line}),line++,i++;continue}if(isWhitespace(ch)){i++;continue}if(ch===";"){tokens.push({type:"NEWLINE",value:`
 `,line}),i++;continue}if(ch==="#"&&code[i+1]==="="){let cStart=i,cLine=line,cOwn=isOwn();i+=2;let depth=1;for(;i<len&&depth>0;){if(code[i]===`
@@ -2345,7 +2695,7 @@ ${opts.awaitWasm?`await window.__spkWasmReady;
 `).map((l,i)=>(l=l.replace(/\/\*@L(\d+)\*\//g,(_,n)=>(cur=+n,"")),cur&&lineMap.set(i+1,cur),l)).join(`
 `)}return{code,errors:em.errors,warnings:em.warnings,frags,lineMap}}catch(e){return{code:"",errors:[String(e?.message??e)],warnings:em.warnings,frags:[],lineMap:new Map}}}function minJs(src){try{return transformSync(src,"js","full")}catch{return src}}function minCss(src){try{let keep=[],s=src.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^)]*\)/g,m=>(keep.push(m),`${keep.length-1}`));return s=s.replace(/\/\*[\s\S]*?\*\//g,"").replace(/\s+/g," ").replace(/\s*([{};,>~])\s*/g,"$1").replace(/:\s+/g,":").replace(/;}/g,"}").trim(),s.replace(/\u0001(\d+)\u0002/g,(_,i)=>keep[+i])}catch{return src}}var _jsMin,_cssMin,jsMin=()=>_jsMin??=minJs(A.sporkJs),cssMin=()=>_cssMin??=minCss(A.sporkCss);function shakeCss(css,corpus){let words=new Set(corpus.match(/[\w-]+/g)??[]),prefixes=[...new Set([...corpus.matchAll(/([A-Za-z_][\w-]*-)(?=['"`])/g)].map(m=>m[1]))],used=cls=>words.has(cls)||prefixes.some(pf=>cls.startsWith(pf)),blocks=src=>{let out2=[],i=0;for(;i<src.length;){let j=i,depth=0,q="",headEnd=-1;for(;j<src.length;j++){let ch=src[j];if(q){ch==="\\"?j++:ch===q&&(q="");continue}if(ch==='"'||ch==="'"){q=ch;continue}if(ch==="(")depth++;else if(ch===")")depth--;else if(depth===0&&ch==="{"){headEnd=j;break}else if(depth===0&&ch===";")break}if(headEnd<0){let t=src.slice(i,j+1).trim();t&&out2.push({head:t,body:null}),i=j+1;continue}let d=1,k=headEnd+1;for(q="";k<src.length&&d>0;k++){let ch=src[k];if(q){ch==="\\"?k++:ch===q&&(q="");continue}ch==='"'||ch==="'"?q=ch:ch==="{"?d++:ch==="}"&&d--}out2.push({head:src.slice(i,headEnd).trim(),body:src.slice(headEnd+1,k-1)}),i=k}return out2},splitSel=h=>{let r=[],d=0,q="",cur="";for(let i=0;i<h.length;i++){let ch=h[i];if(q){cur+=ch,ch==="\\"?cur+=h[++i]??"":ch===q&&(q="");continue}if(ch==='"'||ch==="'"){q=ch,cur+=ch;continue}ch==="("||ch==="["?d++:(ch===")"||ch==="]")&&d--,ch===","&&d===0?(r.push(cur),cur=""):cur+=ch}return r.push(cur),r},keyframes=[],shake=src=>{let out2="";for(let b of blocks(src)){if(b.body===null){out2+=b.head+";";continue}if(/^@keyframes|^@-webkit-keyframes/i.test(b.head)){keyframes.push({name:b.head.replace(/^@\S+\s+/,""),text:`${b.head}{${b.body}}`});continue}if(b.head.startsWith("@")){if(/^@(media|supports|layer|container)/i.test(b.head)){let inner=shake(b.body);inner&&(out2+=`${b.head}{${inner}}`)}else out2+=`${b.head}{${b.body}}`;continue}let keep=splitSel(b.head).filter(sel=>{let clean=sel.replace(/\[[^\]]*\]|"[^"]*"|'[^']*'/g,"");for(let m of clean.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g))if(!used(m[1]))return!1;return!0});keep.length&&(out2+=`${keep.join(",")}{${b.body}}`)}return out2},out=shake(css);for(let k of keyframes)out.includes(k.name)&&(out+=k.text);return out}var WS_PLACEHOLDER=59999;function importsVspkLib(s,dir){if(!/^[ \t]*import[ \t]+["']vspk["']/m.test(s))return!1;let d=resolve(dir);for(let i=0;i<8;i++){if(existsSync(join(d,"vspk.spk"))||existsSync(join(d,"libs","vspk.spk")))return!0;let up=dirname(d);if(up===d)break;d=up}return!1}function normalizeImports(source){let depth=0;return source.split(`
 `).map(line=>{let out=depth===0?normalizeImportLine(line):line,code=line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g,"").replace(/(^|\s)#.*$/,"").replace(/\/\/.*$/,"");for(let ch of code)ch==="{"?depth++:ch==="}"&&depth>0&&depth--;return out}).join(`
-`)}function normalizeImportLine(line){return line.replace(/^([ \t]*)import[ \t]+(.+?)[ \t]*$/,(m,ind2,rest)=>{let tail="",c=rest.match(/^(.*?)([ \t]+#.*)$/);c&&(rest=c[1],tail=c[2]);let segs=rest.split(/[;,]/).map(x=>x.trim());return!segs.every(x=>/^(?:"[^"\s;,]+"|'[^'\s;,]+'|[A-Za-z_][\w.-]*(?:=[\w.@/:+~-]+)?)$/.test(x))||segs.length===1&&/^["']/.test(segs[0])?m:ind2+segs.map(x=>`import "${x.replace(/^["']|["']$/g,"")}"`).join("; ")+tail})}function isVisual(source,dir){let s=normalizeImports(source).replace(/^[ \t]*#.*$/gm,""),hasBlock=/^[ \t]*(app[ \t]+["']|page[ \t]+\w+[ \t]+["']|component[ \t]+\w+[ \t]*[({])/m.test(s);return dir&&!hasBlock&&importsVspkLib(s,dir)?!1:/^[ \t]*import[ \t]+["']wasm=/m.test(s)?!0:/^(?:[^\n#]*;)?[ \t]*import[ \t]+["'](web|gui|vspk|pixi|zero|q5|three|three2|turtle|plot|graphics|canvas)["']/m.test(s)||/;[ \t]*import[ \t]+["'](web|gui|vspk|pixi|zero|q5|three|three2|turtle|plot|graphics|canvas)["']/.test(s)||/^[ \t]*(app[ \t]+["']|page[ \t]+\w+[ \t]+["']|component[ \t]+\w+[ \t]*[({])/m.test(s)}function parseVisual(source){let names=Object.keys(JS_MAPPING),userFns=new Set([...source.matchAll(/\b(?:def|fn)\s+([A-Za-z_]\w*[?!]?)/g)].map(m=>m[1])),known=new Set([...names,...userFns,"$backend"]),webFns=new Set(names),errors=[],parseExpr=toks=>{try{let ast=new Parser(toks,known,webFns,!0).parse();for(let pe of ast.__parseErrors__??[])errors.includes(pe)||errors.push(pe);return ast.body[0]??{type:"Literal",value:"null"}}catch{return{type:"Literal",value:"null"}}};try{return{nodes:new UIParser(tokenize(source),parseExpr,known,webFns).parse(),errors}}catch(e){return{nodes:[],errors:[String(e?.message??e)]}}}function parseMeta(source,fallbackTitle="Spork App"){let m={};for(let l of source.split(`
+`)}function normalizeImportLine(line){return line.replace(/^([ \t]*)import[ \t]+(.+?)[ \t]*$/,(m,ind2,rest)=>{let tail="",c=rest.match(/^(.*?)([ \t]+#.*)$/);c&&(rest=c[1],tail=c[2]);let segs=rest.split(/[;,]/).map(x=>x.trim());return!segs.every(x=>/^(?:"[^"\s;,]+"|'[^'\s;,]+'|[A-Za-z_][\w.-]*(?:=[\w.@/:+~-]+)?)$/.test(x))||segs.length===1&&/^["']/.test(segs[0])?m:ind2+segs.map(x=>`import "${x.replace(/^["']|["']$/g,"")}"`).join("; ")+tail})}function isVisual(source,dir){let s=normalizeImports(source).replace(/^[ \t]*#.*$/gm,"");if(/^[ \t]*window[ \t]+["']/m.test(s))return!0;let hasBlock=/^[ \t]*(app[ \t]+["']|page[ \t]+\w+[ \t]+["']|component[ \t]+\w+[ \t]*[({])/m.test(s);return dir&&!hasBlock&&importsVspkLib(s,dir)?!1:/^[ \t]*import[ \t]+["']wasm=/m.test(s)?!0:/^(?:[^\n#]*;)?[ \t]*import[ \t]+["'](web|gui|vspk|pixi|zero|q5|three|three2|turtle|plot|graphics|canvas)["']/m.test(s)||/;[ \t]*import[ \t]+["'](web|gui|vspk|pixi|zero|q5|three|three2|turtle|plot|graphics|canvas)["']/.test(s)||/^[ \t]*(app[ \t]+["']|page[ \t]+\w+[ \t]+["']|component[ \t]+\w+[ \t]*[({])/m.test(s)}function parseVisual(source){let names=Object.keys(JS_MAPPING),userFns=new Set([...source.matchAll(/\b(?:def|fn)\s+([A-Za-z_]\w*[?!]?)/g)].map(m=>m[1])),known=new Set([...names,...userFns,"$backend"]),webFns=new Set(names),errors=[],parseExpr=toks=>{try{let ast=new Parser(toks,known,webFns,!0).parse();for(let pe of ast.__parseErrors__??[])errors.includes(pe)||errors.push(pe);return ast.body[0]??{type:"Literal",value:"null"}}catch{return{type:"Literal",value:"null"}}};try{return{nodes:new UIParser(tokenize(source),parseExpr,known,webFns).parse(),errors}}catch(e){return{nodes:[],errors:[String(e?.message??e)]}}}function parseMeta(source,fallbackTitle="Spork App"){let m={};for(let l of source.split(`
 `)){let x=l.match(/^#\s*@(\w+)\s+(.+)$/);x&&(m[x[1]]=x[2].trim().replace(/^["']|["']$/g,""))}return{title:m.title??fallbackTitle,description:m.description??"App creada con Spork",color:m.color??"#6750A4",bgColor:m.bgColor??"#f6f8fa",icon:m.icon??"",windowW:parseInt(m.windowW)||900,windowH:parseInt(m.windowH)||600,fullscreen:m.fullscreen==="true",orientation:["landscape","portrait"].includes(m.orientation)?m.orientation:"any"}}var esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),escAttr=s=>esc(s).replace(/"/g,"&quot;"),unq=v=>String(v??"").replace(/^["']|["']$/g,""),isLit=n=>n?.type==="Literal",kebab=s=>s.replace(/([A-Z])/g,"-$1").toLowerCase(),TAG={text:"span",row:"div",col:"div",stack:"div",card:"div",hstack:"div",vstack:"div",grid:"div",badge:"span",container:"div",surface:"div",divider:"hr",link:"a",gap:"div",spacer:"div"},CLS={card:"sz-card sz-center",container:"sz-container",row:"sz-row",hstack:"sz-row",col:"sz-col",stack:"sz-col",vstack:"sz-col",grid:"sz-grid",h1:"sz-h1",h2:"sz-h2",h3:"sz-h3",h4:"sz-h4",p:"sz-p",label:"sz-label",strong:"sz-bold",button:"sz-btn sz-btn-filled",input:"sz-input",textarea:"sz-textarea",select:"sz-select",badge:"sz-badge",ul:"sz-ul",ol:"sz-ol",li:"sz-li",img:"sz-img",hr:"sz-divider",divider:"sz-divider",nav:"sz-nav",footer:"sz-footer"},VARIANT={filled:"sz-btn-filled",outline:"sz-btn-outlined",outlined:"sz-btn-outlined",text:"sz-btn-text",danger:"sz-btn-danger"},VOID=new Set(["input","img","br","hr"]),RADIUS={full:"99px",lg:"16px",md:"12px",sm:"8px",none:"0"},PAD={compact:"6px 12px",normal:"11px 24px",spacious:"14px 28px"};function sub(n,s){if(!s||!n||typeof n!="object")return n;if(Array.isArray(n))return n.map(x=>sub(x,s));if(n.type==="Identifier"&&s.has(n.name))return s.get(n.name);let o={};for(let k in n)o[k]=sub(n[k],s);if((n.type==="Assign"||n.type==="TypedAssign"||n.type==="CompoundAssign")&&typeof n.name=="string"){let r=s.get(n.name);r&&r.type==="Identifier"&&(o.name=r.name)}return o}var ref=(c,f)=>(c.frags.push({...f,locals:c.locals}),`@@F${c.frags.length-1}@@`),expr=(c,n)=>ref(c,{expr:sub(n,c.subst)}),handler=(c,n)=>ref(c,{stmts:sub(n?.type==="Lambda"||n?.type==="Block"?n.body:[n],c.subst),hand:!0}),forId=0;function ui(n,c){switch(n?.type){case"UIText":return uiText(n.value,c);case"UIElement":return element(n,c);case"UIIf":{let alt=n.alternate?.length?`<div class="sz-contents" data-spork-if="${expr(c,{type:"UnaryOp",op:"not",argument:n.test})}">${uiList(n.alternate,c)}</div>`:"";return`<div class="sz-contents" data-spork-if="${expr(c,n.test)}">${uiList(n.consequent,c)}</div>${alt}`}case"UIFor":{let inner={...c,locals:[...c.locals,n.var]},id=`__for${++forId}`;return`<div id="${id}" class="sz-contents" data-spork-for-src="${expr(c,n.iterable)}" data-spork-for-var="${escAttr(n.var)}"></div><template data-spork-for-template="${id}">${uiList(n.body,inner)}</template>`}case"ComponentCall":{let comp=c.comps.get(n.name);if(!comp)return c.warnings.push(`componente '${n.name}' no definido`),"";let s=new Map;for(let p of comp.params??[])s.set(p,{type:"Literal",value:"null"});for(let p of n.props??[])s.set(p.name,sub(p.value,c.subst));let localDefs=(comp.body??[]).filter(x=>x?.type==="StateDef").flatMap(x=>x.vars??[]);if(localDefs.length&&c.state&&c.inst){let id=++c.inst.n;for(let v of localDefs)s.set(v.name,{type:"Identifier",name:`${n.name}_${id}_${v.name}`});for(let v of localDefs)c.state.set(s.get(v.name).name,{value:sub(v.value,s),computed:!!v.computed})}else localDefs.length&&c.warnings.push(`state{} dentro del componente '${n.name}' no se puede usar aqu\xED`);return uiList(comp.body,{...c,subst:s,slot:{nodes:n.children??[],ctx:c}})}case"UISlot":return c.slot?uiList(c.slot.nodes,c.slot.ctx):(c.warnings.push("'slot' solo tiene sentido dentro de un component"),"");case"RawHtml":return(n.code??"").trim();case"RawJs":return`<script>${n.code}</script>`;case"RawTs":{let js=n.code;try{js=transformSync(n.code,"ts")}catch{}return`<script>${js}</script>`}case"Literal":case"InterpolatedString":case"Identifier":case"BinaryOp":case"Call":case"PropAccess":case"IndexAccess":case"Ternary":case"RawExpr":return uiText(n,c);case"RawKotlin":return"";case"StateDef":case"StateLoadDef":case"FunctionDef":case"AsyncFunctionDef":case"Assign":case"TypedAssign":return"";default:return n?.type&&c.warnings.push(`'${n.type}' no se admite dentro de la UI`),""}}var TEXTY=new Set(["Literal","InterpolatedString","RawExpr"]),uiList=(ns,c)=>(ns??[]).map(n=>ui(n,c)).join("");function uiText(v,c){return isLit(v)?`<span>${esc(unq(v.value))}</span>`:v?.type==="RawExpr"?`<span>${esc(unq(v.code))}</span>`:`<span data-spork-text="${expr(c,v)}"></span>`}var CHART_PROPS=["type","label","title","xlabel","ylabel","xs","ys"],CHART_JS=`<script>(function(){if(window.__sporkChart)return;window.__sporkChart=1;
 var COLORS=['#4d96ff','#ff6b6b','#6bcb77','#ffd93d','#ff922b','#cc5de8','#20c997','#f06595','#03dac6','#a78bfa'];
 function load(cb){if(window.Chart)return cb();var q=window.__sporkChartQ;if(q){q.push(cb);return}window.__sporkChartQ=[cb];var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js';s.onload=function(){var l=window.__sporkChartQ;window.__sporkChartQ=null;l.forEach(function(f){f()})};document.head.appendChild(s)}
@@ -2560,6 +2910,39 @@ ${user}
 ${isQ5?Q5_BOOT:""}
 </body>
 </html>
+`,backend:null,meta,errors,warnings,nodes:[]}}var WINDOW_RE=/^[ \t]*window[ \t]+["']/m;function tokenize2(src,from,line0){let out=[],i=from,line=line0;for(;i<src.length;){let c=src[i];if(c===`
+`)out.push({k:"nl",v:`
+`,line,s:i,e:i+1}),line++,i++;else if(c===" "||c==="	"||c==="\r")i++;else if(c==="#")for(;i<src.length&&src[i]!==`
+`;)i++;else if(c==='"'||c==="'"){let s=i,l0=line,v="";for(i++;i<src.length&&src[i]!==c;)if(src[i]==="\\"&&i+1<src.length){let n=src[i+1];i+=2,v+=n==="n"?`
+`:n==="t"?"	":n}else src[i]===`
+`&&line++,v+=src[i++];i++,out.push({k:"str",v,line:l0,s,e:i})}else if(/[0-9]/.test(c)||c==="."&&/[0-9]/.test(src[i+1]??"")){let s=i;for(;i<src.length&&/[0-9._]/.test(src[i]);)i++;if(/[eE]/.test(src[i]??"")&&/[-+0-9]/.test(src[i+1]??""))for(i+=2;i<src.length&&/[0-9]/.test(src[i]);)i++;out.push({k:"num",v:src.slice(s,i).replace(/_/g,""),line,s,e:i})}else if(/[A-Za-z_]/.test(c)){let s=i;for(;i<src.length&&(/\w/.test(src[i])||src[i]==="-"&&/[A-Za-z]/.test(src[i+1]??""));)i++;out.push({k:"id",v:src.slice(s,i),line,s,e:i})}else out.push({k:"sym",v:c,line,s:i,e:i+1}),i++}return out.push({k:"eof",v:"",line,s:src.length,e:src.length}),out}var BOX=new Set(["div","row","col","card"]),POS={div:[],row:[],col:[],card:[],h1:["text"],h2:["text"],h3:["text"],p:["text"],span:["text"],hr:[],bind:["bind","text"],button:["id","text"],slider:["id","min","max"],input:["id","placeholder"],checkbox:["id","text"],select:["id","options"],progress:["bind","min","max"],alert:["text"],plot:["id"],canvas:["id","width","height"],html:["html"],tag:["t","text"]},KNOWN=Object.keys(POS);function lev(a,b){let d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}var suggest=w=>{let best="",bd=3;for(let k of KNOWN){let d=lev(w,k);d<bd&&(bd=d,best=k)}return best?` \xBFquisiste decir \xAB${best}\xBB?`:""},P=class{constructor(t,errors){this.t=t;this.errors=errors}t;errors;i=0;get cur(){return this.t[this.i]}err(line,msg){this.errors.push(`l\xEDnea ${line}: ${msg}`)}skipNl(){for(;this.cur.k==="nl"||this.cur.k==="sym"&&this.cur.v===";";)this.i++}value(){let t=this.cur;if(t.k==="str")return this.i++,t.v;if(t.k==="num")return this.i++,Number(t.v);if(t.k==="sym"&&t.v==="-"&&this.t[this.i+1].k==="num")return this.i+=2,-Number(this.t[this.i-1].v);if(t.k==="id"&&(t.v==="true"||t.v==="false"))return this.i++,t.v==="true";if(t.k==="id"&&(t.v==="nil"||t.v==="null"))return this.i++,null;this.err(t.line,`valor no v\xE1lido \xAB${t.v}\xBB (solo texto, n\xFAmero, true/false o nil; la l\xF3gica va fuera del bloque window)`)}args(){let line=this.cur.line,pos=[],named={};for(;;){let t=this.cur;if(t.k==="nl"||t.k==="eof"||t.k==="sym"&&(t.v==="{"||t.v==="}"||t.v===";"))break;if(t.k==="id"&&this.t[this.i+1].k==="sym"&&this.t[this.i+1].v===":"){this.i+=2;let v=this.value();v!==void 0&&(named[t.v.replace(/_$/,"")]=v)}else{let v=this.value();v===void 0?this.i++:pos.push(v)}if(this.cur.k==="sym"&&this.cur.v===",")for(this.i++;this.cur.k==="nl";)this.i++;else break}return{pos,named,line}}block(spec,top){let nodes=[];for(;;){for(this.skipNl();this.cur.k==="sym"&&this.cur.v===",";)this.i++,this.skipNl();let t=this.cur;if(t.k==="eof"){this.err(t.line,"falta \xAB}\xBB al final del bloque");break}if(t.k==="sym"&&t.v==="}"){this.i++;break}if(t.k!=="id"){this.err(t.line,`se esperaba una etiqueta, no \xAB${t.v}\xBB`),this.i++;continue}this.i++;let a=this.args(),kids=null;if(this.cur.k==="sym"&&this.cur.v==="{"&&(this.i++,kids=this.block(spec,!1)),t.v==="state"){top?typeof a.pos[0]=="string"?spec.state[a.pos[0]]=a.pos.length>1?a.pos[1]:null:this.err(t.line,'state "clave", valor'):this.err(t.line,"\xABstate\xBB va en el nivel superior del bloque window");continue}let n=toNode(t.v,a,kids,this.errors);n&&nodes.push(n)}return nodes}};function toNode(tag,a,kids,errors){let names=POS[tag];if(!names)return errors.push(`l\xEDnea ${a.line}: etiqueta desconocida \xAB${tag}\xBB.${suggest(tag)}`),null;a.pos.length>names.length&&errors.push(`l\xEDnea ${a.line}: \xAB${tag}\xBB admite ${names.length} argumento(s) posicional(es) (${names.join(", ")||"ninguno"}) y recibe ${a.pos.length}`);let at={};names.forEach((nm,i)=>{i<a.pos.length&&a.pos[i]!==null&&(at[nm]=a.pos[i])});for(let[k,v]of Object.entries(a.named))v!==null&&(at[k==="class_"?"class":k]=v);let n={...at};switch(tag){case"tag":{n.t=String(at.t??""),n.t||errors.push(`l\xEDnea ${a.line}: tag "etiqueta", \u2026`);break}case"bind":n.t="p";break;case"slider":n.t="input",n.type="range",n.live??=!0,n.value??=n.min;break;case"checkbox":n.t="input",n.type="checkbox";break;case"input":n.t="input",n.type??="text",n.value??="";break;case"progress":n.t="progress",n.min??=0,n.max??=100;break;case"plot":n.t="plot",n.height??=160,n.ymin??=0,n.ymax??=0,n.points??=512;break;case"canvas":n.t="canvas",n.width??=300,n.height??=150;break;default:n.t=tag}return BOX.has(tag)||tag==="tag"?kids?n.c=kids:BOX.has(tag)&&(n.c=[]):kids&&errors.push(`l\xEDnea ${a.line}: \xAB${tag}\xBB no admite hijos { \u2026 }`),n}function extractWindow(src){let errors=[],blank=src.replace(/^[ \t]*#.*$/gm,m2=>" ".repeat(m2.length)),m=WINDOW_RE.exec(blank);if(!m)return{rest:src,spec:null,errors};let start=m.index+m[0].indexOf("window"),line0=src.slice(0,start).split(`
+`).length,toks=tokenize2(src,start+6,line0),p=new P(toks,errors),h=p.args(),spec={title:String(h.pos[0]??"Spork App"),w:Number(h.pos[1]??0)||0,h:Number(h.pos[2]??0)||0,theme:String(h.named.theme??"light"),primary:String(h.named.primary??""),tree:[],state:{}};if(!(p.cur.k==="sym"&&p.cur.v==="{"))return errors.push(`l\xEDnea ${p.cur.line}: falta \xAB{\xBB tras la cabecera de window`),{rest:src,spec,errors};p.i++,spec.tree=p.block(spec,!0);let end=p.t[p.i-1].e;WINDOW_RE.exec(blank.slice(end))&&errors.push("solo se admite un bloque window por fichero");let ls=src.lastIndexOf(`
+`,start)+1;return{rest:src.slice(0,ls)+src.slice(ls,end).replace(/[^\n]/g,"")+src.slice(end),spec,errors}}var safeJson=v=>JSON.stringify(v).replace(/</g,"\\u003c").replace(/>/g,"\\u003e").replace(/&/g,"\\u0026").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");function compileWindow(abs,source){let{rest,spec,errors:werr}=extractWindow(source),meta=parseMeta(source,basename(abs).replace(/\.spk$/,""));spec&&(meta.title=spec.title,spec.w&&(meta.windowW=spec.w),spec.h&&(meta.windowH=spec.h));let errors=[...werr],warnings=[],h=getHost();setHost({...h,readText:p=>p===abs?rest:h.readText(p),exists:p=>p===abs||h.exists(p)});let nodes=[];try{nodes=load(abs,new Set([abs]),errors,warnings,!1)}finally{setHost(h)}let head=[],body=[],rawJs=[],prog=[];for(let n of nodes)switch(n?.type){case"RawHtml":body.push((n.code??"").trim());break;case"RawJs":rawJs.push(n.code??"");break;case"RawBun":case"RawPython":case"RawRust":case"RawKotlin":case"WasiBlock":case"WasmBlock":warnings.push(`${n.type}: ignorado en una ventana window`);break;case void 0:break;default:prog.push(n)}let r=emitJs({type:"Program",body:prog},{cwd:dirname(abs),globals:["ui"]});errors.push(...r.errors),warnings.push(...r.warnings);let tree=spec?{theme:spec.theme,primary:spec.primary,state:spec.state,c:spec.tree}:{theme:"light",primary:"",state:{},c:[]},esc2=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;"),user=[r.code,...rawJs].join(`
+`).replace(/<\/script/gi,"<\\/script"),lib=s=>s.replace(/<\/script/gi,"<\\/script");return{html:`<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="${meta.color}">
+<title>${esc2(meta.title)}</title>
+<!--HEAD-->
+<style>${cssMin()}</style>
+${head.join(`
+`)}
+</head>
+<body>
+<div id="app"></div>
+${body.join(`
+`)}
+<script>${lib(jsMin())}</script>
+<script>${lib(A.uiJs)}</script>
+<script>var ui = { on: Ui.on, set: Ui.set, get: Ui.get, every: Ui.every, cancel: Ui.cancel, plot_data: Ui.plot, push: Ui.push, build: Ui.build };</script>
+<script>
+${user}
+</script>
+<script>Ui.build(${safeJson(tree)});</script>
+</body>
+</html>
 `,backend:null,meta,errors,warnings,nodes:[]}}var INDENT="  ",OPEN=new Set(["LPAREN","BRACE_L","BRACKET_L"]),CLOSE=new Set(["RPAREN","BRACE_R","BRACKET_R"]),MULTI=new Set(["STRING","REGEX","RAW_BUN","RAW_PYTHON","RAW_HTML","RAW_JS","RAW_TS","RAW_RUST","RAW_KOTLIN","RAW_SWIFT"]),sig=src=>{let toks=tokenize(src),cm=toks.comments;return JSON.stringify([toks.filter(t=>t.type!=="NEWLINE").map(t=>[t.type,t.value]),cm.map(c=>c.text)])};function reindent(src){let toks=tokenize(src),comments=toks.comments??[],lines=src.replace(/\r\n?/g,`
 `).split(`
 `),prot=new Set,rawLine=new Set;for(let k=0;k<toks.length-1;k++){let t=toks[k];if(t.type.startsWith("RAW_")){let n=(t.value.match(/\n/g)??[]).length+1,endsHere=(lines[t.line-1]??"").trim().startsWith("}"),a=endsHere?t.line-n:t.line,b=endsHere?t.line:t.line+n;for(let l=a;l<=b;l++)rawLine.add(l)}else if(MULTI.has(t.type)&&toks[k+1].line>t.line)for(let l=t.line+1;l<=toks[k+1].line;l++)prot.add(l)}for(let l of rawLine)prot.add(l);for(let c of comments){let n=(c.text.match(/\n/g)??[]).length;for(let l=c.line+1;l<=c.line+n;l++)prot.add(l)}let byLine=new Map;for(let t of toks)t.type!=="NEWLINE"&&t.type!=="EOF"&&!t.type.startsWith("RAW_")&&(byLine.get(t.line)??byLine.set(t.line,[]).get(t.line)).push(t);let level=new Map,depth=0;for(let l=1;l<=lines.length;l++){let ts=byLine.get(l);if(ts){if(!prot.has(l)){let lead=0;for(;lead<ts.length&&CLOSE.has(ts[lead].type);)lead++;level.set(l,Math.max(0,depth-lead)+(ts[0].type==="DOT"?1:0))}for(let t of ts)OPEN.has(t.type)?depth++:CLOSE.has(t.type)&&(depth=Math.max(0,depth-1))}}let out=[],blank=0;for(let l=1;l<=lines.length;l++){let raw=lines[l-1];if(prot.has(l)){out.push(raw),blank=0;continue}if(!raw.trim()){++blank<=1&&out.push("");continue}blank=0;let lv=level.get(l);if(lv===void 0){for(let j=l+1;j<=lines.length;j++){if(level.has(j)){lv=level.get(j);break}if(lines[j-1].trim()&&!lines[j-1].trim().startsWith("#"))break}lv??=0}out.push(INDENT.repeat(lv)+raw.replace(/^\s+/,"").replace(/\s+$/,""))}for(;out.length&&out[0]==="";)out.shift();for(;out.length&&out[out.length-1]==="";)out.pop();return out.join(`
@@ -2570,6 +2953,6 @@ ${isQ5?Q5_BOOT:""}
 `)){let t=line.trim();if(!t)continue;if(!t.startsWith("#"))break;let m=t.match(/^#\s*@(kt|rs|rust|wasi|pwa|worker)\b/);if(m)return m[1]==="kt"?"kt":m[1]==="wasi"?"wasi":m[1]==="pwa"?"pwa":m[1]==="worker"?"worker":"rs"}return"bun"}function findLib(name,spkDir){let n=name.replace(/\.spk$/,"");if(n.startsWith(".")){let p=resolve(spkDir,n+".spk");return exists(p)?p:null}for(let dir=spkDir;;dir=dirname(dir)){for(let p of[join(dir,"libs",n+".spk"),join(dir,n+".spk")])if(exists(p))return p;if(dirname(dir)===dir)break}for(let d of getHost().libDirs??["/spork"]){let p=join(d,"libs",n+".spk");if(exists(p))return p}return null}var parseScript=source=>{let userFns=new Set([...source.matchAll(/\b(?:def|fn)\s+([A-Za-z_]\w*[?!]?)/g)].map(m=>m[1])),ast=new Parser(tokenize(source),new Set([...PRELUDE_NAMES,...userFns]),new Set(PRELUDE_NAMES),!0).parse();return{nodes:ast.body??[],errors:ast.__parseErrors__??[]}};function resolveUse(node,dir,warnings){if(!(!node||typeof node!="object")){if(Array.isArray(node)){for(let x of node)resolveUse(x,dir,warnings);return}if(typeof node.useFile=="string"&&!node.code){let p=resolve(dir,node.useFile);exists(p)?node.code=readText(p):warnings.push(`use: "${node.useFile}" no encontrado (${dir})`)}for(let k in node)k!=="type"&&typeof node[k]=="object"&&resolveUse(node[k],dir,warnings)}}function extractRawHtml(src){let lines=src.split(`
 `),blocks=[],depth=0,braceDelta=l=>{let t=l.replace(/\\./g,"").replace(/"[^"]*"|'[^']*'|`[^`]*`/g,"").replace(/#.*$/,""),d=0;for(let c of t)c==="{"?d++:c==="}"&&d--;return d};for(let i=0;i<lines.length;i++){let l=lines[i],t=l.trimStart();if(depth===0&&t.startsWith("<")){let m=t.match(/^<([a-zA-Z][\w-]*)\b/),end=i,isComment=t.startsWith("<!--");if(m||isComment){if(isComment)for(;end<lines.length&&!lines[end].includes("-->");)end++;else{let tag=m[1].toLowerCase(),VOID2=/^(br|hr|img|input|meta|link|source|area|base|col|embed|param|track|wbr)$/,opens=x=>(x.match(new RegExp("<"+tag+"(?=[\\s>/])","gi"))??[]).length,closes=x=>(x.match(new RegExp("</"+tag+"\\s*>","gi"))??[]).length;if(!VOID2.test(tag)&&!/\/>\s*$/.test(t)){let bal=0;for(end=i;end<lines.length&&(bal+=opens(lines[end])-closes(lines[end]),!(bal<=0));end++);}}end>=lines.length&&(end=lines.length-1),blocks.push(lines.slice(i,end+1).join(`
 `));for(let k=i;k<=end;k++)lines[k]="";i=end;continue}}depth=Math.max(0,depth+braceDelta(l))}return{source:lines.join(`
-`),blocks}}function load(file,visited,errors,warnings,visual,isLib=!1){let source=normalizeImports(readText(file));visual&&!isLib&&!/^[ \t]*import[ \t]+["'](web|gui|vspk|plot|graphics|canvas|turtle)["']/m.test(source)&&/^[ \t]*import[ \t]+["'](?:js|cdn|wasm)=/m.test(source)&&(source=source.replace(/^([ \t]*import[ \t]+["'](?:js|cdn|wasm)=[^\n]*?)([ \t]+#.*)?$/m,(_m,a,c)=>`${a}; import "web"${c??""}`));let rawBlocks=[];visual&&!isLib&&({source,blocks:rawBlocks}=extractRawHtml(source));let{nodes,errors:perr}=visual?parseVisual(source):parseScript(source);errors.push(...perr);for(let code of rawBlocks)nodes.push({type:"RawHtml",code});resolveUse(nodes,dirname(file),warnings);let out=[];for(let node of nodes){if(node.type!=="Import"){out.push(isLib?{...node,__lib:!0}:node);continue}let p=String(node.path),spec=parseImportSpec(p,visual);if(spec){if(spec.error){errors.push(spec.error);continue}if(spec.warning&&warnings.push(spec.warning),spec.kind==="cdn"&&/\/\+esm\b|\.mjs$/.test(spec.src)&&!(node.alias||node.names?.length)&&warnings.push(`import "${p}": es un m\xF3dulo ES \u2014 imp\xF3rtalo con nombre: import * as lib from "${p}"`),spec.kind==="wasm"){let r=wasmMetaFor(spec.file,rel=>getHost().readText(resolve(dirname(file),rel)),rel=>exists(resolve(dirname(file),rel)),node.alias);if(r.error){errors.push(r.error);continue}out.push({type:"WasmImport",file:spec.file,meta:r.meta});continue}spec.kind==="js"&&spec.file&&!exists(resolve(dirname(file),"assets",spec.file))&&warnings.push(`import "js=${spec.file}": no existe assets/${spec.file}`),out.push({...node,kind:spec.kind,src:spec.src,file:spec.file});continue}if(p==="pixi"||(visual||isLib)&&/^(web|gui|vspk)$/.test(p))continue;if(/^(https?|node|bun):/.test(p)||p.endsWith(".js")||p.endsWith(".ts")){out.push(node);continue}let lib=findLib(p,dirname(file));if(!lib){/^(web|gui|vspk)$/.test(p)||warnings.push(`import "${p}": lib no encontrada \u2014 se omite`);continue}visited.has(lib)||(visited.add(lib),out.push(...load(lib,visited,errors,warnings,visual,!0)))}return isLib||resolveNamedArgs(out,errors),out}function compileVisual(file,source,ext){let abs=resolve(file),cwd=dirname(abs),src0=source??readText(abs),stripped=src0.replace(/^[ \t]*#.*$/gm,"");if(/^[ \t]*import[ \t]+["']pixi["']/m.test(stripped))throw new Error('import "pixi" no est\xE1 disponible en el compilador web (usa spork.exe)');if(/^[ \t]*import[ \t]+["'](q5|three)["']/m.test(stripped))return compileSketch(abs,src0);let errors=[],warnings=[],nodes=load(abs,new Set([abs]),errors,warnings,!0),files=new Map;for(let n of nodes){let m=(n.type==="RawBun"||n.type==="RawPython")&&String(n.code??"").trim().match(/^use\s*[:=]\s*["']([^"']+)["']$/);m&&exists(resolve(cwd,m[1]))&&files.set(m[1],readText(resolve(cwd,m[1])))}let meta=parseMeta(src0,basename(abs).replace(/\.spk$/,"")),wasmBoot=takeWasm(nodes,ext?.assetsPrefix?ext.assetsPrefix+"assets/":"assets/"),r=emitWeb(nodes,meta,{cwd,wasmBoot,assetsPrefix:ext?.assetsPrefix,read:p=>files.get(p)??null,serverless:!!ext?.serverless||/^[ \t]*#[ \t]*@kt\b/m.test(src0)});return{...r,nodes,errors:[...errors,...r.errors],warnings:[...warnings,...r.warnings]}}function compileScript(src,name="inline"){let h=getHost(),file="/__inline/"+name.replace(/[^\w.-]/g,"_")+".spk";setHost({...h,readText:p=>p===file?src:h.readText(p),readBytes:p=>p===file?null:h.readBytes(p),exists:p=>p===file||h.exists(p)});try{let errors=[],warnings=[],nodes=load(file,new Set([file]),errors,warnings,!0),wasmBoot=takeWasm(nodes,"assets/"),r=emitWeb(nodes,parseMeta(src,name),{cwd:dirname(file),awaitWasm:!!wasmBoot}),all=[...errors,...r.errors];if(all.length)return{ok:!1,js:"",errors:all.map(String),warnings:[...warnings,...r.warnings].map(String)};let a=r.html.lastIndexOf("<script>"),b=r.html.lastIndexOf("</script>"),js=a>=0&&b>a?r.html.slice(a+8,b).trim():"";return wasmBoot&&(js=wasmBoot+`
+`),blocks}}function load(file,visited,errors,warnings,visual,isLib=!1){let source=normalizeImports(readText(file));visual&&!isLib&&!/^[ \t]*import[ \t]+["'](web|gui|vspk|plot|graphics|canvas|turtle)["']/m.test(source)&&/^[ \t]*import[ \t]+["'](?:js|cdn|wasm)=/m.test(source)&&(source=source.replace(/^([ \t]*import[ \t]+["'](?:js|cdn|wasm)=[^\n]*?)([ \t]+#.*)?$/m,(_m,a,c)=>`${a}; import "web"${c??""}`));let rawBlocks=[];visual&&!isLib&&({source,blocks:rawBlocks}=extractRawHtml(source));let{nodes,errors:perr}=visual?parseVisual(source):parseScript(source);errors.push(...perr);for(let code of rawBlocks)nodes.push({type:"RawHtml",code});resolveUse(nodes,dirname(file),warnings);let out=[];for(let node of nodes){if(node.type!=="Import"){out.push(isLib?{...node,__lib:!0}:node);continue}let p=String(node.path),spec=parseImportSpec(p,visual);if(spec){if(spec.error){errors.push(spec.error);continue}if(spec.warning&&warnings.push(spec.warning),spec.kind==="cdn"&&/\/\+esm\b|\.mjs$/.test(spec.src)&&!(node.alias||node.names?.length)&&warnings.push(`import "${p}": es un m\xF3dulo ES \u2014 imp\xF3rtalo con nombre: import * as lib from "${p}"`),spec.kind==="wasm"){let r=wasmMetaFor(spec.file,rel=>getHost().readText(resolve(dirname(file),rel)),rel=>exists(resolve(dirname(file),rel)),node.alias);if(r.error){errors.push(r.error);continue}out.push({type:"WasmImport",file:spec.file,meta:r.meta});continue}spec.kind==="js"&&spec.file&&!exists(resolve(dirname(file),"assets",spec.file))&&warnings.push(`import "js=${spec.file}": no existe assets/${spec.file}`),out.push({...node,kind:spec.kind,src:spec.src,file:spec.file});continue}if(p==="pixi"||(visual||isLib)&&/^(web|gui|vspk)$/.test(p))continue;if(/^(https?|node|bun):/.test(p)||p.endsWith(".js")||p.endsWith(".ts")){out.push(node);continue}let lib=findLib(p,dirname(file));if(!lib){/^(web|gui|vspk)$/.test(p)||warnings.push(`import "${p}": lib no encontrada \u2014 se omite`);continue}visited.has(lib)||(visited.add(lib),out.push(...load(lib,visited,errors,warnings,visual,!0)))}return isLib||resolveNamedArgs(out,errors),out}function compileVisual(file,source,ext){let abs=resolve(file),cwd=dirname(abs),src0=source??readText(abs),stripped=src0.replace(/^[ \t]*#.*$/gm,"");if(/^[ \t]*import[ \t]+["']pixi["']/m.test(stripped))throw new Error('import "pixi" no est\xE1 disponible en el compilador web (usa spork.exe)');if(/^[ \t]*window[ \t]+["']/m.test(stripped))return compileWindow(abs,src0);if(/^[ \t]*import[ \t]+["'](q5|three)["']/m.test(stripped))return compileSketch(abs,src0);let errors=[],warnings=[],nodes=load(abs,new Set([abs]),errors,warnings,!0),files=new Map;for(let n of nodes){let m=(n.type==="RawBun"||n.type==="RawPython")&&String(n.code??"").trim().match(/^use\s*[:=]\s*["']([^"']+)["']$/);m&&exists(resolve(cwd,m[1]))&&files.set(m[1],readText(resolve(cwd,m[1])))}let meta=parseMeta(src0,basename(abs).replace(/\.spk$/,"")),wasmBoot=takeWasm(nodes,ext?.assetsPrefix?ext.assetsPrefix+"assets/":"assets/"),r=emitWeb(nodes,meta,{cwd,wasmBoot,assetsPrefix:ext?.assetsPrefix,read:p=>files.get(p)??null,serverless:!!ext?.serverless||/^[ \t]*#[ \t]*@kt\b/m.test(src0)});return{...r,nodes,errors:[...errors,...r.errors],warnings:[...warnings,...r.warnings]}}function compileScript(src,name="inline"){let h=getHost(),file="/__inline/"+name.replace(/[^\w.-]/g,"_")+".spk";setHost({...h,readText:p=>p===file?src:h.readText(p),readBytes:p=>p===file?null:h.readBytes(p),exists:p=>p===file||h.exists(p)});try{let errors=[],warnings=[],nodes=load(file,new Set([file]),errors,warnings,!0),wasmBoot=takeWasm(nodes,"assets/"),r=emitWeb(nodes,parseMeta(src,name),{cwd:dirname(file),awaitWasm:!!wasmBoot}),all=[...errors,...r.errors];if(all.length)return{ok:!1,js:"",errors:all.map(String),warnings:[...warnings,...r.warnings].map(String)};let a=r.html.lastIndexOf("<script>"),b=r.html.lastIndexOf("</script>"),js=a>=0&&b>a?r.html.slice(a+8,b).trim():"";return wasmBoot&&(js=wasmBoot+`
 `+js),{ok:!0,js,errors:[],warnings:[...warnings,...r.warnings].map(String)}}finally{setHost(h)}}function withFavicon(html,_icon=null){return html.replace("<!--HEAD-->",`<link rel="icon" href="data:,">
 <!--HEAD-->`)}function createCompiler(host){return setHost(host),{isVisual:(source,dir)=>isVisual(source,dir),compileScript,compileVisual(file,opts){let r=compileVisual(resolve(file),void 0,opts),warnings=(r.warnings||[]).map(String);return r.errors&&r.errors.length?{ok:!1,errors:r.errors.map(String),warnings}:{ok:!0,html:withFavicon(r.html),assets:r.assets||{},backend:r.backend||null,meta:r.meta||null,warnings}}}}return __toCommonJS(entry_web_exports);})();

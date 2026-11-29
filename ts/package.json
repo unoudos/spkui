@@ -11,10 +11,26 @@
       "deno": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./ui": {
+      "bun": "./src/ui.ts",
+      "deno": "./src/ui.ts",
+      "types": "./dist/ui.d.ts",
+      "default": "./dist/ui.js"
     }
   },
-  "files": ["src", "dist", "lib"],
-  "scripts": { "build": "tsc -p ." },
-  "optionalDependencies": { "koffi": "^2" },
-  "devDependencies": { "typescript": "^5.7" }
+  "files": [
+    "src",
+    "dist",
+    "lib"
+  ],
+  "scripts": {
+    "build": "tsc -p ."
+  },
+  "optionalDependencies": {
+    "koffi": "^2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7"
+  }
 }
