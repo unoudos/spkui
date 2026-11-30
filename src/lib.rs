@@ -44,6 +44,17 @@ use tao::{
 use wry::WebViewBuilder;
 use tao::platform::run_return::EventLoopExtRunReturn;
 
+/// Bucle de eventos que puede crearse fuera del hilo principal del proceso: la JVM (JNA) y otros hosts llaman a vspk_open/vspk_run_html
+/// desde un hilo que no es el primero del proceso. En macOS sigue exigiendo el hilo principal (java -XstartOnFirstThread).
+fn new_event_loop() -> tao::event_loop::EventLoop<()> {
+    let mut b = EventLoopBuilder::<()>::with_user_event();
+    #[cfg(target_os = "windows")]
+    { use tao::platform::windows::EventLoopBuilderExtWindows; b.with_any_thread(true); }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    { use tao::platform::unix::EventLoopBuilderExtUnix; b.with_any_thread(true); }
+    b.build()
+}
+
 // Coloca la ventana según `pos` (IPC "snap"): left/right/top/bottom, esquinas, center, maximize, restore.
 fn snap_window(window: &tao::window::Window, pos: &str) {
     use tao::dpi::{PhysicalPosition, PhysicalSize};
@@ -1018,11 +1029,14 @@ fn find_icon(spk_dir: &std::path::Path, base: &str) -> Option<std::path::PathBuf
             candidates.push(spk_dir.join(format!("{}.ico", prefix)));
         }
     }
-    // Nombres genéricos de icono en la carpeta del proyecto
+    // Nombres genéricos de icono en la carpeta del proyecto (no en %TEMP%: ahí puede haber iconos de otros programas)
+    let in_temp = std::fs::canonicalize(spk_dir).ok().zip(std::fs::canonicalize(std::env::temp_dir()).ok()).map(|(a, b)| a == b).unwrap_or(false);
+    if !in_temp {
     candidates.push(spk_dir.join("icon.png"));
     candidates.push(spk_dir.join("icon.ico"));
     candidates.push(spk_dir.join("favicon.png"));
     candidates.push(spk_dir.join("favicon.ico"));
+    }
     // Fallback: vspk.ico / vspk.png junto al ejecutable
     if let Ok(exe) = std::env::current_exe() {
         if let Some(exe_dir) = exe.parent() {
@@ -1160,7 +1174,7 @@ fn launch_ws_sidecar(
 }
 
 fn launch_url(url: String, title: &str, width: u32, height: u32, devtools: bool) -> wry::Result<()> {
-    let event_loop = EventLoopBuilder::<()>::with_user_event().build();
+    let event_loop = new_event_loop();
 
     let window = WindowBuilder::new()
         .with_title(title)
@@ -1268,7 +1282,7 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
     let fetch_token = fetchproxy::new_token();
     let port = start_asset_server(cfg.spk_dir.clone(), html_bytes, bridge_port, cfg.icon_path.clone(), fetch_token.clone());
 
-    let mut event_loop = EventLoopBuilder::<()>::with_user_event().build();
+    let mut event_loop = new_event_loop();
 
     let mut wb = WindowBuilder::new()
         .with_title(&cfg.title)

@@ -1,6 +1,6 @@
 name = "Vspk"
 uuid = "d851642b-d4cf-49c5-a326-44a07325adda"
-version = "0.1.0"
+version = "0.2.0-beta.1"
 authors = ["Victor (@uno_u_dos)"]
 
 [deps]
