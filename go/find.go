@@ -1,7 +1,6 @@
-package vspk
+package spkui
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,17 +9,17 @@ import (
 func libName() string {
 	switch runtime.GOOS {
 	case "windows":
-		return "vspk.dll"
+		return "spkui.dll"
 	case "darwin":
-		return "libvspk.dylib"
+		return "libspkui.dylib"
 	}
-	return "libvspk.so"
+	return "libspkui.so"
 }
 
-// findLib busca la librería: VSPK_DLL, junto al ejecutable, ./lib, o ../target/release (desarrollo).
+// findLib busca la librería: SPKUI_DLL, junto al ejecutable, ./lib, o ../target/release (desarrollo).
 func findLib() (string, error) {
 	name := libName()
-	cands := []string{os.Getenv("VSPK_DLL")}
+	cands := []string{os.Getenv("SPKUI_DLL")}
 	if exe, err := os.Executable(); err == nil {
 		d := filepath.Dir(exe)
 		cands = append(cands, filepath.Join(d, name), filepath.Join(d, "lib", name))
@@ -30,6 +29,7 @@ func findLib() (string, error) {
 	if runtime.GOOS == "windows" { // instalaciones habituales de Spork
 		cands = append(cands, `C:\spork\`+name, `C:\spork_studio\`+name)
 	}
+	cands = append(cands, os.Getenv("VSPK_DLL")) // alias antiguo: el último, por si apunta a una librería vieja
 	for _, c := range cands {
 		if c == "" {
 			continue
@@ -38,5 +38,5 @@ func findLib() (string, error) {
 			return c, nil
 		}
 	}
-	return "", errors.New("no encuentro " + name + "; define VSPK_DLL=ruta o copia la librería junto al ejecutable")
+	return downloadLib(name) // última opción: bajarla de la release de GitHub (SPKUI_NO_DOWNLOAD=1 lo desactiva)
 }

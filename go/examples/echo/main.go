@@ -1,4 +1,4 @@
-// Canal página <-> Go: la página emite con vspk_emit y Go contesta con vspk.Eval.
+// Canal página <-> Go: la página emite con spkui_emit y Go contesta con spkui.Eval.
 // Ejecutar desde la carpeta go/:   go run ./examples/echo
 package main
 
@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/unoudos/vspk"
+	spkui "github.com/unoudos/spkui/go"
 )
 
 func leerPagina(nombre string) string {
@@ -22,7 +22,7 @@ func leerPagina(nombre string) string {
 
 func main() {
 	html := leerPagina("echo.html")
-	if err := vspk.OnMessage(func(name, data string) {
+	if err := spkui.OnMessage(func(name, data string) {
 		var p map[string]any
 		_ = json.Unmarshal([]byte(data), &p)
 		fmt.Printf("[Go] %s: %s\n", name, data)
@@ -32,10 +32,10 @@ func main() {
 			resp = "Eco: " + strings.ToUpper(v)
 		}
 		b, _ := json.Marshal(map[string]string{"respuesta": resp})
-		vspk.Eval("window.onHost(" + string(b) + ")")
+		spkui.Eval("window.onHost(" + string(b) + ")")
 	}); err != nil {
 		panic(err)
 	}
-	code, err := vspk.Run(html, vspk.Options{Title: "Canal página <-> Go", Width: 500, Height: 400})
+	code, err := spkui.Run(html, spkui.Options{Title: "Canal página <-> Go", Width: 500, Height: 400})
 	fmt.Println("cerrada, código", code, err)
 }

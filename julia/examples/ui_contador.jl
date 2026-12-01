@@ -1,5 +1,5 @@
 # Desde la carpeta julia/:   julia examples/ui_contador.jl
-# (VSPK_DLL=ruta\vspk.dll si la librería no está en julia/bin ni en ../target/release)
+# (SPKUI_DLL=ruta\spkui.dll si la librería no está en julia/bin ni en ../target/release)
 include(joinpath(@__DIR__, "..", "src", "Ui.jl"))
 using .Ui
 

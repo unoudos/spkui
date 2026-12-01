@@ -1,5 +1,5 @@
 # La wheel lleva una librería nativa: se etiqueta por sistema (py3-none-<plataforma>) y no como "pura".
-# En CI se fija VSPK_PLAT (win_amd64, macosx_11_0_arm64, linux_x86_64...). En local, sin variable, usa la etiqueta por defecto.
+# En CI se fija SPKUI_PLAT (win_amd64, macosx_11_0_arm64, linux_x86_64...). En local, sin variable, usa la etiqueta por defecto.
 import os
 from setuptools import setup
 from setuptools.dist import Distribution
@@ -18,7 +18,7 @@ try:
             self.root_is_pure = False
 
         def get_tag(self):
-            plat = os.environ.get("VSPK_PLAT")
+            plat = os.environ.get("SPKUI_PLAT")
             return ("py3", "none", plat) if plat else super().get_tag()
 
     cmdclass["bdist_wheel"] = bdist_wheel

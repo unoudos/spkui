@@ -1,13 +1,13 @@
-# Fórmulas en una ventana con Julia + vspk.
+# Fórmulas en una ventana con Julia + spkui.
 #   Escribes una expresión de Julia en x  →  Julia la convierte a LaTeX (se dibuja con KaTeX) y calcula la gráfica.
 #   Además hay un editor de LaTeX libre con vista previa en vivo.
 # Desde la carpeta julia/:   julia --project=. examples/formulas.jl
-# (VSPK_DLL=ruta\vspk.dll si la librería no está en julia/bin ni en ../target/release)
+# (SPKUI_DLL=ruta\spkui.dll si la librería no está en julia/bin ni en ../target/release)
 # KaTeX se carga de internet (jsdelivr); sin conexión se muestra el LaTeX en texto.
 # Ojo: la expresión se EVALÚA como código Julia en tu máquina — úsalo solo con lo que escribes tú.
-# Carga Vspk desde ../src: funciona con doble clic / «Abrir con julia.exe» (sin --project=.)
-include(joinpath(@__DIR__, "..", "src", "Vspk.jl"))
-using .Vspk
+# Carga Spkui desde ../src: funciona con doble clic / «Abrir con julia.exe» (sin --project=.)
+include(joinpath(@__DIR__, "..", "src", "Spkui.jl"))
+using .Spkui
 
 # ---------- Julia → LaTeX ----------
 num(x) = x isa Integer || isinteger(x) ? string(Int(x)) : string(round(x; sigdigits = 6))
@@ -110,7 +110,7 @@ code = run_html(raw"""
  canvas{width:100%;height:300px;background:#0d1017;border:1px solid #2a3147;border-radius:6px;display:block}
  .err{color:#ff7b7b;white-space:pre-wrap;font:13px Consolas,monospace} .lbl{color:#8a93a6;margin:14px 0 4px}
 </style>
-<h1>Fórmulas · Julia + vspk</h1>
+<h1>Fórmulas · Julia + spkui</h1>
 <div class=s>Escribe una expresión de Julia en <b>x</b>: Julia la pasa a LaTeX y calcula la gráfica.</div>
 <div class=row>
   <b>f(x) =</b><input id=e size=34 value="sin(x)/x">
@@ -135,7 +135,7 @@ code = run_html(raw"""
    if(window.katex){try{katex.render(tex,el,{displayMode:true,throwOnError:false})}catch(e){el.textContent=tex}}
    else el.textContent=tex+'   (sin KaTeX: ¿hay internet?)';
  }
- function go(){ $('err').textContent=''; vspk_emit('calc',{e:enc($('e').value),a:enc($('a').value),b:enc($('b').value)}) }
+ function go(){ $('err').textContent=''; spkui_emit('calc',{e:enc($('e').value),a:enc($('a').value),b:enc($('b').value)}) }
  let xs=null;
  window.vres=(l,c,er)=>{
    l=dec(l);c=dec(c);er=dec(er);
@@ -167,5 +167,5 @@ code = run_html(raw"""
  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{$('ltx').value=b.dataset.t;render($('prev'),b.dataset.t)});
  addEventListener('load',()=>{render($('prev'),$('ltx').value);setTimeout(go,300)});
 </script>
-"""; title = "Fórmulas · Julia + vspk", width = 900, height = 860)
+"""; title = "Fórmulas · Julia + spkui", width = 900, height = 860)
 println("cerrada, código ", code)

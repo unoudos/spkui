@@ -1,10 +1,12 @@
-name = "Vspk"
+name = "Spkui"
 uuid = "d851642b-d4cf-49c5-a326-44a07325adda"
 version = "0.2.0-beta.1"
 authors = ["Victor (@uno_u_dos)"]
 
 [deps]
+Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 
 [compat]
 julia = "1.6"

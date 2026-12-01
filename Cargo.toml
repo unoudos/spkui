@@ -1,5 +1,5 @@
 [package]
-name = "vspk"
+name = "spkui"
 version = "0.2.0-beta.1"
 edition = "2021"
 license = "MIT"
@@ -7,12 +7,12 @@ authors = ["Victor (@uno_u_dos)"]
 repository = "https://github.com/unoudos"
 
 [lib]
-name       = "vspk"
+name       = "spkui"
 path       = "src/lib.rs"
-crate-type = ["cdylib", "rlib"]   # cdylib → vspk.dll/.so para otros lenguajes · rlib → usable como crate de Rust
+crate-type = ["cdylib", "rlib"]   # cdylib → spkui.dll/.so para otros lenguajes · rlib → usable como crate de Rust
 
 [[bin]]
-name = "vspk"
+name = "spkui"
 path = "src/main.rs"
 
 [dependencies]

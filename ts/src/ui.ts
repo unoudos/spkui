@@ -1,8 +1,8 @@
 // @ts-nocheck
 /**
- * vspk/ui — ventanas con widgets desde JS/TS (Bun, Deno, Node), sin escribir HTML. Misma capa que vspk_ui.h (C) y vspk.ui (Python).
+ * spkui/ui — ventanas con widgets desde JS/TS (Bun, Deno, Node), sin escribir HTML. Misma capa que spkui_ui.h (C) y spkui.ui (Python).
  *
- *   import * as ui from "vspk/ui";
+ *   import * as ui from "spkui/ui";
  *
  *   ui.window("Contador", 360, 260);
  *   ui.h1("Contador");
@@ -23,7 +23,7 @@
  * Contenedores con función:  ui.row(() => { … })   ·   ui.card({ class: "mi-clase" }, () => { … })   (también col, div, box).
  * Eventos: ui.on("id", v => …) — v es el valor (slider, input, select, checkbox); los botones no llevan valor.
  *          ui.on("*", (id, v) => …) recibe los que no tienen manejador; "ui:ready" = ventana construida (carga aquí los datos).
- * Un atributo mal escrito se avisa por stderr al abrir la ventana ("[vspk-ui] warn: … ¿Quisiste decir "step"?").
+ * Un atributo mal escrito se avisa por stderr al abrir la ventana ("[spkui-ui] warn: … ¿Quisiste decir "step"?").
  * Deno: --allow-ffi --allow-read --allow-env.   Node: npm install koffi.
  */
 import { dirname } from "node:path";
@@ -40,7 +40,7 @@ type Handler = (...args: any[]) => void;
 const MAXDEPTH = 32;
 
 class Ctx {
-  title = "vspk"; w = 480; h = 360; flags = 0;
+  title = "spkui"; w = 480; h = 360; flags = 0;
   theme = "light"; primary = "";
   root: UiNode[] = [];
   stack: UiNode[][] = [this.root];
@@ -52,7 +52,7 @@ const handlers = new Map<string, Handler>();
 export interface WindowOptions { theme?: "light" | "dark"; primary?: string; flags?: number }
 
 /** Empieza una ventana nueva (descarta lo anterior; los ui.on ya registrados se conservan). */
-export function window(title = "vspk", width = 480, height = 360, o: WindowOptions = {}): void {
+export function window(title = "spkui", width = 480, height = 360, o: WindowOptions = {}): void {
   g = new Ctx();
   g.title = String(title); g.w = Math.trunc(width); g.h = Math.trunc(height);
   g.theme = o.theme ?? "light"; g.primary = o.primary ?? ""; g.flags = o.flags ?? 0;
@@ -65,7 +65,7 @@ function clean(a: Attrs = {}): Attrs {
     let k = k0, v = v0;
     if (k.length > 1 && k.endsWith("_")) k = k.slice(0, -1);
     if (k === "t" || k === "c" || !/^[A-Za-z0-9_-]+$/.test(k)) {
-      console.error(`[vspk-ui] atributo ignorado: nombre no válido "${k0}"`); continue;
+      console.error(`[spkui-ui] atributo ignorado: nombre no válido "${k0}"`); continue;
     }
     if (v === undefined || v === null) continue;
     if (typeof v === "number" && !Number.isFinite(v)) v = 0;
@@ -85,7 +85,7 @@ type BoxArgs = [fn: () => void] | [attrs: Attrs, fn: () => void];
 /** Contenedor genérico: ui.box("row", { class: "x" }, () => { … }). */
 export function box(tag: string, ...args: BoxArgs): void {
   const [attrs, fn] = args.length === 1 ? [undefined, args[0]] : args;
-  if (g.stack.length >= MAXDEPTH) throw new Error("vspk.ui: demasiados contenedores anidados");
+  if (g.stack.length >= MAXDEPTH) throw new Error("spkui.ui: demasiados contenedores anidados");
   const node = add(tag, attrs); node.c = [];
   g.stack.push(node.c);
   try { fn(); } finally { g.stack.pop(); }
@@ -146,7 +146,7 @@ function dispatch(name: string, data: string): void {
   let v: any = {};
   try { v = data ? JSON.parse(data) : {}; } catch { v = {}; }
   if (name.startsWith("ui:") && name !== "ui:ready") {
-    console.error(`[vspk-ui] ${name.slice(3)}: ${v?.v ?? data}`);
+    console.error(`[spkui-ui] ${name.slice(3)}: ${v?.v ?? data}`);
     return;
   }
   const hasV = v !== null && typeof v === "object" && "v" in v;

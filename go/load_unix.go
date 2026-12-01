@@ -1,6 +1,6 @@
 //go:build !windows
 
-package vspk
+package spkui
 
 import "github.com/ebitengine/purego"
 

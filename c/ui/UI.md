@@ -1,16 +1,16 @@
-# vspk-ui — nombres de widgets (comunes a todos los lenguajes)
+# spkui-ui — nombres de widgets (comunes a todos los lenguajes)
 
-Capa declarativa sobre `vspk.dll`: el programa (C, Python, PHP, JS, Go, V…) describe la ventana con **nombres y atributos de HTML**, sin escribir HTML, y `ui.js` la pinta con `spork.css`. El vocabulario está definido una sola vez, en `SCHEMA` de `ui.js`; este documento lo refleja y `check_ui.js` comprueba que coinciden.
+Capa declarativa sobre `spkui.dll`: el programa (C, Python, PHP, JS, Go, V…) describe la ventana con **nombres y atributos de HTML**, sin escribir HTML, y `ui.js` la pinta con `spork.css`. El vocabulario está definido una sola vez, en `SCHEMA` de `ui.js`; este documento lo refleja y `check_ui.js` comprueba que coinciden.
 
-Estado de la implementación: **C** (`vspk_ui.h`), **Python** (`vspk.ui`), **JS/TS** (`vspk/ui`) y **PHP** (`Vspk\Ui`) hechos, **V** (`vspk.ui`), **Julia** (`Ui.jl`) y **Go** (`vspk/ui`) hechos. Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
+Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **JS/TS** (`spkui/ui`) y **PHP** (`Spkui\Ui`) hechos, **V** (`spkui.ui`), **Julia** (`Ui.jl`) y **Go** (`spkui/ui`) hechos. Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
 
 ## Dos modos (conviven)
 
-- **HTML dentro** (como hasta ahora): escribes tu página y la abres con `vspk_run_html` / `vspk.run`. Control total.
+- **HTML dentro** (como hasta ahora): escribes tu página y la abres con `spkui_run_html` / `spkui.run`. Control total.
 - **Widgets** (esta capa): describes la ventana con llamadas y `ui.js` la pinta. Sin HTML.
 - **Mezclados**: el widget `html` mete HTML propio en el árbol, `canvas` da un lienzo para dibujar a mano con `ui_eval` / `ui.eval`, y en tu propia página puedes cargar `ui.js` y llamar `Ui.build({...})` donde quieras.
 
-`ui.js` va **incrustado en la DLL** (se sirve como `/ui.js`, igual que `spork.min.js`): no hace falta tenerlo junto al exe. Requiere una `vspk.dll` compilada con esa versión.
+`ui.js` va **incrustado en la DLL** (se sirve como `/ui.js`, igual que `spork.min.js`): no hace falta tenerlo junto al exe. Requiere una `spkui.dll` compilada con esa versión.
 
 ## Cómo funciona
 
@@ -220,7 +220,7 @@ Las llamadas con atajos (`ui_slider`, `ui_button`…) de C son azúcar sobre est
 
 ## Spork (`window`)
 
-Spork es el único lenguaje donde el programa corre **dentro de la página** (se compila a JS del navegador, igual que `app`/`page`), así que no hay `vspk_emit`: los eventos llegan por `ui.on(id, fn)`. Un bloque `window` describe la ventana con los mismos nombres que esta tabla; el resto del fichero es Spork normal.
+Spork es el único lenguaje donde el programa corre **dentro de la página** (se compila a JS del navegador, igual que `app`/`page`), así que no hay `spkui_emit`: los eventos llegan por `ui.on(id, fn)`. Un bloque `window` describe la ventana con los mismos nombres que esta tabla; el resto del fichero es Spork normal.
 
 ```
 import "web"
@@ -243,5 +243,5 @@ ui.on("reset", fn() { ui.set("n", 0) })
 - Posicionales por etiqueta: `h1/h2/h3/p/span (texto)` · `bind (clave, formato)` · `button (id, texto)` · `slider (id, min, max)` · `input (id, placeholder)` · `checkbox (id, texto)` · `select (id, opciones)` · `progress (clave, min, max)` · `alert (texto)` · `plot (id)` · `canvas (id, ancho, alto)` · `html (código)` · `tag ("etiqueta", texto)`. Contenedores: `div`, `row`, `col`, `card`.
 - `ui` ofrece: `on(id, fn)` (`"*"` recibe `(id, v)` del resto; `"ui:ready"` = ventana construida) · `set` · `get` · `every(nombre, ms)` · `cancel(nombre)` · `plot_data(id, lista)` · `push(id, v)`.
 - Una etiqueta mal escrita, un valor que no es literal o unos hijos donde no caben dan error de compilación con la línea y, si procede, «¿quisiste decir…?». Los atributos mal escritos los avisa `ui.js` en la consola, como en los demás lenguajes.
-- El tamaño de ventana de vspk sale de la cabecera (`window "T", ancho, alto`); un `# @windowW` / `# @windowH` solo vale si la cabecera no lo da.
+- El tamaño de ventana de spkui sale de la cabecera (`window "T", ancho, alto`); un `# @windowW` / `# @windowH` solo vale si la cabecera no lo da.
 - Ejemplos: `ui/spork/ui_contador.spk`, `ui/spork/ui_frecuencias.spk`. Código: `src/core/window.ts`.

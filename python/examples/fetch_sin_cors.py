@@ -1,8 +1,8 @@
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))   # usar el vspk del repo sin instalar
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))   # usar el spkui del repo sin instalar
 # Prueba de fetch() sin CORS: example.com no manda Access-Control-Allow-Origin, así que un navegador normal
-# bloquearía esta petición. En vspk debe llegar el HTML, con el código de estado real y las cabeceras remotas.
-import vspk
+# bloquearía esta petición. En spkui debe llegar el HTML, con el código de estado real y las cabeceras remotas.
+import spkui
 
 HTML = """<!doctype html><meta charset=utf-8>
 <body style="font:16px sans-serif;margin:20px">
@@ -22,4 +22,4 @@ async function probar() {
 }
 </script></body>"""
 
-vspk.run(HTML, title="fetch sin CORS", width=640, height=420)
+spkui.run(HTML, title="fetch sin CORS", width=640, height=420)

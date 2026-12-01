@@ -1,5 +1,5 @@
-// ISS Tracker: la página pide la posición cada 2 s (vspk_emit('pedir')); Go la descarga en una goroutine
-// (la ventana nunca se bloquea) y la devuelve con vspk.Eval, que es seguro desde cualquier hilo.
+// ISS Tracker: la página pide la posición cada 2 s (spkui_emit('pedir')); Go la descarga en una goroutine
+// (la ventana nunca se bloquea) y la devuelve con spkui.Eval, que es seguro desde cualquier hilo.
 // Ejecutar desde la carpeta go/:   go run ./examples/iss_tracker
 package main
 
@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/unoudos/vspk"
+	spkui "github.com/unoudos/spkui/go"
 )
 
 const issAPI = "https://api.wheretheiss.at/v1/satellites/25544"
@@ -45,7 +45,7 @@ func descargar() (map[string]any, error) {
 func main() {
 	html := leerPagina("iss.html")
 	var ocupado atomic.Bool
-	if err := vspk.OnMessage(func(name, data string) {
+	if err := spkui.OnMessage(func(name, data string) {
 		if name != "pedir" || !ocupado.CompareAndSwap(false, true) {
 			return
 		}
@@ -55,16 +55,16 @@ func main() {
 			if err != nil {
 				b, _ := json.Marshal(err.Error())
 				fmt.Println("[ISS]", err)
-				vspk.Eval("window.onIssError(" + string(b) + ")")
+				spkui.Eval("window.onIssError(" + string(b) + ")")
 				return
 			}
 			fmt.Printf("[ISS] lat=%.2f lon=%.2f\n", d["lat"], d["lon"])
 			b, _ := json.Marshal(d)
-			vspk.Eval("window.onIss(" + string(b) + ")")
+			spkui.Eval("window.onIss(" + string(b) + ")")
 		}()
 	}); err != nil {
 		panic(err)
 	}
-	code, err := vspk.Run(html, vspk.Options{Title: "ISS Tracker", Width: 900, Height: 620})
+	code, err := spkui.Run(html, spkui.Options{Title: "ISS Tracker", Width: 900, Height: 620})
 	fmt.Println("cerrada, código", code, err)
 }

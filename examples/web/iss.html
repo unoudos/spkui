@@ -229,13 +229,13 @@
     document.getElementById('status').textContent = 'Actualizado ' + now.toLocaleTimeString();
   }
 
-  // ── Datos: el programa (Python, TS, PHP…) llama a window.onIss({...}) con vspk_eval cada 2 s ──
+  // ── Datos: el programa (Python, TS, PHP…) llama a window.onIss({...}) con spkui_eval cada 2 s ──
   window.onIss = function(d) { try { update(Object.assign({type: 'iss'}, d)); } catch (e) { document.getElementById('status').textContent = 'Error JS: ' + e.message; } };
   window.onIssError = function(m) { document.getElementById('status').textContent = 'Error: ' + m; };
   document.getElementById('status').textContent = 'Esperando datos…';
-  // La página pide un dato cada 2 s (vspk_emit('pedir')); el programa responde con window.onIss(...). Así vale para cualquier lenguaje, con o sin hilos.
-  setInterval(function() { vspk_emit('pedir', {}); }, 2000);
-  setTimeout(function() { vspk_emit('pedir', {}); }, 200);
+  // La página pide un dato cada 2 s (spkui_emit('pedir')); el programa responde con window.onIss(...). Así vale para cualquier lenguaje, con o sin hilos.
+  setInterval(function() { spkui_emit('pedir', {}); }, 2000);
+  setTimeout(function() { spkui_emit('pedir', {}); }, 200);
 </script>
 </body>
 </html>

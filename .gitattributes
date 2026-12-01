@@ -1,0 +1,21 @@
+# El paquete de Composer (dist) solo lleva el código PHP: el resto del repo no se incluye al hacer `composer require`.
+/src            export-ignore
+/c              export-ignore
+/go             export-ignore
+/java           export-ignore
+/csharp         export-ignore
+/cpp            export-ignore
+/julia          export-ignore
+/v              export-ignore
+/ts             export-ignore
+/python         export-ignore
+/examples       export-ignore
+/icons          export-ignore
+/spork          export-ignore
+/.github        export-ignore
+/Cargo.toml     export-ignore
+/Cargo.lock     export-ignore
+/build.rs       export-ignore
+/build-linux.sh export-ignore
+/instala.cmd    export-ignore
+/instala.sh     export-ignore

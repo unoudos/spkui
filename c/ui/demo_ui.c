@@ -1,11 +1,11 @@
-/* demo_ui.c — widgets de vspk desde C, sin HTML.
- * Windows (MinGW), desde esta carpeta:  compila.cmd (sin consola)  o  depura.cmd (con consola, muestra los avisos [vspk-ui])
- * Necesita al lado del exe solo vspk.dll (spork.min.js/css y ui.js van dentro; requiere la DLL recompilada con cargo). vspk_dll.h y vspk_ui.h estan aqui.
+/* demo_ui.c — widgets de spkui desde C, sin HTML.
+ * Windows (MinGW), desde esta carpeta:  compila.cmd (sin consola)  o  depura.cmd (con consola, muestra los avisos [spkui-ui])
+ * Necesita al lado del exe solo spkui.dll (spork.min.js/css y ui.js van dentro; requiere la DLL recompilada con cargo). spkui_dll.h y spkui_ui.h estan aqui.
  */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "vspk_ui.h"
+#include "spkui_ui.h"
 
 #define N 256
 
@@ -62,7 +62,7 @@ static void on_event(const char *id, const char *data, void *user) {
 }
 
 int main(void) {
-    ui_window("Frecuencias (vspk ui)", 520, 780);
+    ui_window("Frecuencias (spkui ui)", 520, 780);
     ui_theme("light", "#7c3aed");
 
     ui_h1("Receptor");

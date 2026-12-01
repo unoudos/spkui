@@ -1,7 +1,7 @@
-// ping.rs — un ping ICMP con el `ping` del sistema, para el comando IPC `ping` de vspk.
+// ping.rs — un ping ICMP con el `ping` del sistema, para el comando IPC `ping` de spkui.
 //   Windows: ping -n 1 -w <ms> host      Linux: ping -c 1 -W <s> host      macOS: ping -c 1 -W <ms> host
 // Se llama una vez por muestra: el .htx decide cuántas y cada cuánto (así puede dibujar la gráfica en vivo).
-// Solo usa std: el parser se prueba sin compilar el resto de vspk.
+// Solo usa std: el parser se prueba sin compilar el resto de spkui.
 
 /// Solo nombres de host / IP (letras, cifras, '.', '-', '_', ':'): el valor va como argumento suelto,
 /// pero un host que empiece por '-' sería una opción de ping (p. ej. "-f"), así que se rechaza.

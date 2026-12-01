@@ -1,9 +1,9 @@
 // proc.rs — proc("assets/x.exe" | "x.py"): procesos hijo que la página lanza y con los que habla por líneas.
 //
-//   __vspk.invoke('procOpen',  { path })      → id            (solo ficheros dentro de la carpeta de la app)
-//   __vspk.invoke('procSend',  { id, line })  → true          (escribe la línea en el stdin del hijo)
-//   __vspk.invoke('procClose', { id })        → true          (mata el proceso)
-//   El hijo empuja a la página, por postMessage: { __vspk_proc: id, k: 'out' | 'err', line }  y al terminar  { __vspk_proc: id, k: 'exit', code }.
+//   __spkui.invoke('procOpen',  { path })      → id            (solo ficheros dentro de la carpeta de la app)
+//   __spkui.invoke('procSend',  { id, line })  → true          (escribe la línea en el stdin del hijo)
+//   __spkui.invoke('procClose', { id })        → true          (mata el proceso)
+//   El hijo empuja a la página, por postMessage: { __spkui_proc: id, k: 'out' | 'err', line }  y al terminar  { __spkui_proc: id, k: 'exit', code }.
 //
 // Mismo protocolo que el backend Bun (spk_proc_* en emitter_web): la página usa __spkWeb.proc igual en los dos.
 use serde_json::{json, Value};
@@ -98,7 +98,7 @@ impl ProcBridge {
                 for r in readers { let _ = r.join(); }
                 me.inner.lock().unwrap().procs.remove(&id);
                 eprintln!("[proc {id}] terminó con código {code}");
-                me.push(format!("window.postMessage({{__vspk_proc:{id},k:\"exit\",code:{code}}},'*')"));
+                me.push(format!("window.postMessage({{__spkui_proc:{id},k:\"exit\",code:{code}}},'*')"));
             });
             id
         };
@@ -115,7 +115,7 @@ impl ProcBridge {
             let line = String::from_utf8_lossy(&buf).into_owned();
             eprintln!("[proc {id}] {k}: {line}");
             let lit = serde_json::to_string(&line).unwrap_or_else(|_| "\"\"".into());
-            self.push(format!("window.postMessage({{__vspk_proc:{id},k:\"{k}\",line:{lit}}},'*')"));
+            self.push(format!("window.postMessage({{__spkui_proc:{id},k:\"{k}\",line:{lit}}},'*')"));
         }
     }
 

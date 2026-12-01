@@ -1,7 +1,7 @@
 <?php
 // Receptor de frecuencias (equivalente a demo_ui.c, ui_frecuencias.py y ui_frecuencias.ts).
 require __DIR__ . '/../src/Ui.php';
-use Vspk\Ui;
+use Spkui\Ui;
 
 const N = 256;
 $freq = 433.9; $gain = 40.0; $barriendo = false;

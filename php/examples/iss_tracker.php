@@ -1,5 +1,5 @@
 <?php
-// ISS Tracker: la página pide la posición cada 2 s (vspk_emit('pedir')); PHP la descarga y la devuelve con Vspk::eval.
+// ISS Tracker: la página pide la posición cada 2 s (spkui_emit('pedir')); PHP la descarga y la devuelve con Spkui::eval.
 // PHP no tiene hilos: para no congelar la ventana, la descarga se hace en un proceso PHP aparte (--fetch)
 // que se lanza en el callback y cuyo resultado se recoge en la petición siguiente.
 // Necesita extension=openssl (https) en php.ini; si existe la extensión curl se usa esa.
@@ -33,8 +33,8 @@ if (($argv[1] ?? '') === '--loop') {
     @unlink($out); @unlink($hb);
     exit(0);
 }
-require __DIR__ . '/../src/Vspk.php';
-use Vspk\Vspk;
+require __DIR__ . '/../src/Spkui.php';
+use Spkui\Spkui;
 
 function lanzar(string $out)
 {
@@ -51,19 +51,19 @@ function enviar(string $json): void
         $msg = str_starts_with($json, 'ERR:') ? substr($json, 4) : 'respuesta inesperada: ' . substr($json, 0, 80);
         if (stripos($msg, 'certificate') !== false) $msg .= ' → PHP no tiene certificados raíz: descarga https://curl.se/ca/cacert.pem y pon curl.cainfo y openssl.cafile en php.ini';
         fwrite(STDERR, "[ISS] $msg\n");
-        Vspk::eval('window.onIssError(' . json_encode($msg, JSON_UNESCAPED_UNICODE) . ')');
+        Spkui::eval('window.onIssError(' . json_encode($msg, JSON_UNESCAPED_UNICODE) . ')');
         return;
     }
     $datos = ['lat' => $d['latitude'], 'lon' => $d['longitude'], 'alt' => $d['altitude'],
               'vel' => $d['velocity'], 'visibility' => $d['visibility']];
     echo sprintf("[ISS] lat=%.2f lon=%.2f\n", $datos['lat'], $datos['lon']);
-    Vspk::eval('window.onIss(' . json_encode($datos) . ')');
+    Spkui::eval('window.onIss(' . json_encode($datos) . ')');
 }
 
 $html = file_get_contents(__DIR__ . '/../../examples/web/iss.html');
-$out  = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'vspk_iss_' . getmypid() . '.json';
+$out  = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'spkui_iss_' . getmypid() . '.json';
 $hijo = null; $ultimo = '';
-Vspk::onMessage(function (string $name, string $data) use (&$hijo, &$ultimo, $out) {
+Spkui::onMessage(function (string $name, string $data) use (&$hijo, &$ultimo, $out) {
     if ($name !== 'pedir') return;
     if (!$hijo) $hijo = lanzar($out);
     touch($out . '.hb');                          // señal de vida para el hijo
@@ -71,4 +71,4 @@ Vspk::onMessage(function (string $name, string $data) use (&$hijo, &$ultimo, $ou
     if ($j !== false && $j !== '' && $j !== $ultimo) { $ultimo = $j; enviar($j); }
 });
 register_shutdown_function(function () use ($out) { @unlink($out . '.hb'); });   // el hijo se cierra solo
-Vspk::run($html, 'ISS Tracker', 900, 620);
+Spkui::run($html, 'ISS Tracker', 900, 620);

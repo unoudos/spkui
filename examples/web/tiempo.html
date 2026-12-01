@@ -11,9 +11,9 @@
   <div class="card"><h2 id="temp">--</h2><div id="maxmin">-- | --</div>
     <div class="row"><span id="humedad">Humedad: --</span><span id="viento">Viento: --</span></div></div>
   <div class="row"><div class="card">🌙 Fase lunar<br><img id="luna" alt=""></div><div class="card">☀ Día<br><img id="dia" alt=""></div></div>
-  <button onclick="vspk_emit('actualizar', {}); ciudad.textContent = 'Actualizando…'">Actualizar pronóstico</button>
+  <button onclick="spkui_emit('actualizar', {}); ciudad.textContent = 'Actualizando…'">Actualizar pronóstico</button>
 <script>
-  // El programa (Python…) descarga el XML y llama a window.onTiempo({...}) con vspk_eval
+  // El programa (Python…) descarga el XML y llama a window.onTiempo({...}) con spkui_eval
   window.onTiempo = function(d) {
     ciudad.textContent = d.ciudad; fecha.textContent = d.fecha;
     temp.textContent = 'Temperatura actual: ' + d.temp + ' °C';

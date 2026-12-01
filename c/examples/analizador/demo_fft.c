@@ -1,20 +1,20 @@
 /*
- * demo_fft.c — analizador de espectro: el cálculo es C puro, la interfaz es HTML/Canvas dentro de vspk.dll.
+ * demo_fft.c — analizador de espectro: el cálculo es C puro, la interfaz es HTML/Canvas dentro de spkui.dll.
  *
- * La página manda los parámetros (frecuencias, ruido, nº de puntos, ventana) con vspk_emit('params', {...}).
+ * La página manda los parámetros (frecuencias, ruido, nº de puntos, ventana) con spkui_emit('params', {...}).
  * Aquí se genera la señal, se hace una FFT radix-2 de verdad (hasta 16384 puntos), se miden picos con
- * interpolación parabólica y se cronometra la FFT; el resultado vuelve con vspk_eval('draw(...)').
+ * interpolación parabólica y se cronometra la FFT; el resultado vuelve con spkui_eval('draw(...)').
  *
  * Compilar (ver compila.txt):
- *   Windows/MinGW:  gcc demo_fft.c -I. ../target/release/vspk.dll -o demo_fft.exe
- *   Linux:          gcc demo_fft.c -I. -L../target/release -lvspk -lm -Wl,-rpath,../target/release -o demo_fft
+ *   Windows/MinGW:  gcc demo_fft.c -I. ../target/release/spkui.dll -o demo_fft.exe
+ *   Linux:          gcc demo_fft.c -I. -L../target/release -lspkui -lm -Wl,-rpath,../target/release -o demo_fft
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <time.h>
-#include "vspk_dll.h"
+#include "spkui_dll.h"
 
 #define PI 3.14159265358979323846
 #define FS 1024.0            /* frecuencia de muestreo (Hz) */
@@ -129,7 +129,7 @@ static void on_msg(const char *name, const char *data, void *user) {
     }
     snprintf(buf + o, CAP - o, "],{n:%d,fs:%.0f,ms:%.4f,p1:[%.2f,%.1f],p2:[%.2f,%.1f]})",
              n, FS, ms, pf[0], pd[0], pf[1], pd[1]);
-    vspk_eval(buf);                                    /* vspk_eval copia la cadena: se puede liberar ya */
+    spkui_eval(buf);                                    /* spkui_eval copia la cadena: se puede liberar ya */
     free(buf);
 }
 
@@ -146,7 +146,7 @@ static const char *HTML =
     "#info{margin:8px 18px;padding:8px 12px;background:#17202e;border-left:3px solid #4c9aff;border-radius:4px;font-size:13px}"
     "</style>"
     "<h1>Analizador de espectro</h1>"
-    "<p class=sub>Señal y FFT calculadas en C · interfaz HTML/Canvas en vspk.dll</p>"
+    "<p class=sub>Señal y FFT calculadas en C · interfaz HTML/Canvas en spkui.dll</p>"
     "<div class=ctl>"
     "<div><label>Frecuencia 1: <b id=l1></b> Hz</label><input id=f1 type=range min=5 max=480 step=1 value=50></div>"
     "<div><label>Frecuencia 2: <b id=l2></b> Hz</label><input id=f2 type=range min=5 max=480 step=1 value=120></div>"
@@ -162,7 +162,7 @@ static const char *HTML =
     "var $=function(i){return document.getElementById(i)};"
     "function send(){"
     "  $('l1').textContent=$('f1').value;$('l2').textContent=$('f2').value;$('l3').textContent=(+$('noise').value).toFixed(2);"
-    "  vspk_emit('params',{f1:+$('f1').value,f2:+$('f2').value,noise:+$('noise').value,n:+$('n').value,hann:$('hann').checked?1:0});"
+    "  spkui_emit('params',{f1:+$('f1').value,f2:+$('f2').value,noise:+$('noise').value,n:+$('n').value,hann:$('hann').checked?1:0});"
     "}"
     "function grid(g,w,h,xs,ys,fx,fy){"
     "  g.fillStyle='#0b0f16';g.fillRect(0,0,w,h);g.strokeStyle='#1d2638';g.fillStyle='#5c6b87';g.font='11px sans-serif';g.lineWidth=1;"
@@ -193,9 +193,9 @@ static const char *HTML =
     "</script>";
 
 int main(void) {
-    printf("%s\n", vspk_version());
-    vspk_set_message_callback(on_msg, NULL);
-    int r = vspk_run_html(HTML, "FFT en C \xC2\xB7 vspk como DLL", 960, 720, ".", 0);
+    printf("%s\n", spkui_version());
+    spkui_set_message_callback(on_msg, NULL);
+    int r = spkui_run_html(HTML, "FFT en C \xC2\xB7 spkui como DLL", 960, 720, ".", 0);
     printf("cerrada, codigo %d\n", r);
     return r;
 }

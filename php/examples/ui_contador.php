@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../src/Ui.php';
-use Vspk\Ui;
+use Spkui\Ui;
 
 $n = 0;
 Ui::window('Contador', 360, 260);

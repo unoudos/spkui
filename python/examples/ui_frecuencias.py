@@ -1,8 +1,8 @@
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))   # usar el vspk del repo sin instalar
-"""Receptor de frecuencias (equivalente a demo_ui.c) con vspk.ui."""
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))   # usar el spkui del repo sin instalar
+"""Receptor de frecuencias (equivalente a demo_ui.c) con spkui.ui."""
 import math, random
-from vspk import ui
+from spkui import ui
 
 N = 256
 freq, gain = 433.9, 40.0

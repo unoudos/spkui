@@ -1,7 +1,7 @@
 """
     Ui
 
-Ventanas con widgets desde Julia, sin escribir HTML (misma capa que `vspk_ui.h` de C y `vspk.ui` de Python).
+Ventanas con widgets desde Julia, sin escribir HTML (misma capa que `spkui_ui.h` de C y `spkui.ui` de Python).
 
     include(joinpath(@__DIR__, "..", "src", "Ui.jl"))
     using .Ui
@@ -28,15 +28,15 @@ Los atributos van como argumentos con nombre; `class_` se escribe `class_` o `cl
 
 Eventos: `on("id") do v … end` para sliders/inputs/selects/checkbox, `on("id") do … end` para botones.
          `on("*") do id, v … end` para los demás; "ui:ready" = ventana construida (carga aquí los datos).
-Un atributo mal escrito se avisa por stderr al abrir la ventana (`[vspk-ui] warn: … ¿quisiste decir "step"?`).
+Un atributo mal escrito se avisa por stderr al abrir la ventana (`[spkui-ui] warn: … ¿quisiste decir "step"?`).
 
 Nombres que chocan con Base y por eso son distintos: `bind_text` (bind), `run_ui` (run), `eval_js` (eval), `close_window` (close).
 No hay `div`: usa `box("div")`.
 """
 module Ui
 
-include(joinpath(@__DIR__, "Vspk.jl"))
-using .Vspk: Vspk, DEVTOOLS, FRAMELESS, ALWAYS_ON_TOP, NO_DMABUF
+include(joinpath(@__DIR__, "Spkui.jl"))
+using .Spkui: Spkui, DEVTOOLS, FRAMELESS, ALWAYS_ON_TOP, NO_DMABUF
 
 export window, theme, run_ui, on, state, set, every, cancel, plot_data, push, eval_js, close_window,
        row, col, card, box, h1, h2, h3, p, span, hr, bind_text, button, slider, input, checkbox, select,
@@ -60,13 +60,13 @@ end
 
 function _Ctx()
     root = Any[]
-    _Ctx("vspk", 480, 360, 0, "light", "", root, [root], Dict{String,Any}(), Dict{String,Any}())
+    _Ctx("spkui", 480, 360, 0, "light", "", root, [root], Dict{String,Any}(), Dict{String,Any}())
 end
 
 const _g = Ref(_Ctx())
 
 "Empieza una ventana nueva (descarta lo anterior; los `on` ya registrados se conservan)."
-function window(title = "vspk", width = 480, height = 360; theme = "light", primary = "", flags = 0)
+function window(title = "spkui", width = 480, height = 360; theme = "light", primary = "", flags = 0)
     h = _g[].handlers
     _g[] = _Ctx()
     c = _g[]
@@ -265,7 +265,7 @@ function _attrs(kw)
         k = String(k0)
         endswith(k, "_") && length(k) > 1 && (k = k[1:end-1])
         if k == "t" || k == "c" || isempty(k) || !all(ch -> isletter(ch) || isdigit(ch) || ch == '_' || ch == '-', k)
-            println(stderr, "[vspk-ui] atributo ignorado: nombre no válido \"", k, "\"")
+            println(stderr, "[spkui-ui] atributo ignorado: nombre no válido \"", k, "\"")
             continue
         end
         v === nothing && continue
@@ -287,7 +287,7 @@ function box(f::Function, tag::AbstractString; kw...)
     node = _add(tag; kw...)
     kids = Any[]
     node["c"] = kids
-    length(_g[].stack) >= _MAXDEPTH && error("vspk.ui: demasiados contenedores anidados")
+    length(_g[].stack) >= _MAXDEPTH && error("spkui.ui: demasiados contenedores anidados")
     push!(_g[].stack, kids)
     try
         f()
@@ -387,7 +387,7 @@ function _call(f, args...)
     try
         f(args...)
     catch e
-        println(stderr, "[vspk-ui] error en manejador:")
+        println(stderr, "[spkui-ui] error en manejador:")
         showerror(stderr, e, catch_backtrace())
         println(stderr)
     end
@@ -401,7 +401,7 @@ function _dispatch(name::String, data::String)
         catch
             data
         end
-        println(stderr, "[vspk-ui] ", name[4:end], ": ", m)
+        println(stderr, "[spkui-ui] ", name[4:end], ": ", m)
         return
     end
     v = try
@@ -442,14 +442,14 @@ _script_dir() = isempty(PROGRAM_FILE) ? pwd() : dirname(abspath(PROGRAM_FILE))
 
 "Arma la página y abre la ventana (hilo principal; bloquea hasta cerrarla). Devuelve el código de salida."
 function run_ui(; base_dir = _script_dir())
-    Vspk.on_message(_dispatch)
+    Spkui.on_message(_dispatch)
     c = _g[]
-    return Vspk.run_html(page(); title = c.title, width = c.w, height = c.h, base_dir = base_dir, flags = c.flags)
+    return Spkui.run_html(page(); title = c.title, width = c.w, height = c.h, base_dir = base_dir, flags = c.flags)
 end
 
 # cambios en la ventana abierta (desde un manejador)
-eval_js(js) = Vspk.eval_js(js)
-close_window() = Vspk.close_window()
+eval_js(js) = Spkui.eval_js(js)
+close_window() = Spkui.close_window()
 
 _num(v) = v isa AbstractFloat && !isfinite(v) ? 0 : v
 

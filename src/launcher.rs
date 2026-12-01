@@ -1,19 +1,19 @@
-// launcher.rs — pantalla de inicio de vspk en el escritorio (doble clic sin argumentos):
+// launcher.rs — pantalla de inicio de spkui en el escritorio (doble clic sin argumentos):
 //   lista de recientes (un archivo de texto, una ruta por línea) y apertura de archivos / editor.
-// Solo usa std: la lógica de la lista se prueba sin compilar el resto de vspk.
+// Solo usa std: la lógica de la lista se prueba sin compilar el resto de spkui.
 
 use std::path::{Path, PathBuf};
 
 const MAX_RECIENTES: usize = 12;
 
-/// Carpeta de datos de vspk: %APPDATA%\vspk (Windows) · ~/.config/vspk (resto).
+/// Carpeta de datos de spkui: %APPDATA%\spkui (Windows) · ~/.config/spkui (resto).
 pub fn data_dir() -> PathBuf {
     #[cfg(windows)]
     let base = std::env::var_os("APPDATA").map(PathBuf::from);
     #[cfg(not(windows))]
     let base = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
-    base.unwrap_or_else(std::env::temp_dir).join("vspk")
+    base.unwrap_or_else(std::env::temp_dir).join("spkui")
 }
 
 fn fichero(dir: &Path) -> PathBuf { dir.join("recent.txt") }
@@ -44,9 +44,9 @@ fn ext(p: &str) -> String {
 pub fn es_abrible(p: &str) -> bool { matches!(ext(p).as_str(), "wsk" | "htx" | "htv" | "spk" | "html" | "htm") }
 pub fn es_editable(p: &str) -> bool { matches!(ext(p).as_str(), "htx" | "htv" | "spk" | "html" | "htm" | "js" | "ts" | "css" | "json" | "txt" | "md") }
 
-/// Abre el archivo en una ventana de vspk (otro proceso) o, con edit=true, en el editor de vspk (`vspk --edit`). Solo tipos de vspk y archivos que existen.
+/// Abre el archivo en una ventana de spkui (otro proceso) o, con edit=true, en el editor de spkui (`spkui --edit`). Solo tipos de spkui y archivos que existen.
 pub fn abrir(path: &str, edit: bool) -> Result<(), String> {
-    // el editor también abre los archivos auxiliares de una app (.js .ts .css .json .txt .md); ejecutar solo los tipos de vspk
+    // el editor también abre los archivos auxiliares de una app (.js .ts .css .json .txt .md); ejecutar solo los tipos de spkui
     if !edit && !es_abrible(path) { return Err("tipo de archivo no soportado (.wsk .htx .htv .spk .html)".into()); }
     if edit && !es_editable(path) { return Err("este tipo de archivo no se edita".into()); }
     let p = Path::new(path);
@@ -72,7 +72,7 @@ pub fn recent_remove_from(dir: &Path, path: &str) {
     let _ = std::fs::write(fichero(dir), v.join("\n"));
 }
 
-/// Borra el archivo del disco (solo tipos de vspk) y lo quita de recientes.
+/// Borra el archivo del disco (solo tipos de spkui) y lo quita de recientes.
 pub fn eliminar(path: &str) -> Result<(), String> {
     if !es_abrible(path) { return Err("tipo de archivo no soportado".into()); }
     let p = Path::new(path);
@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     fn tmp(nombre: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vspk_test_{}_{}", nombre, std::process::id()));
+        let d = std::env::temp_dir().join(format!("spkui_test_{}_{}", nombre, std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

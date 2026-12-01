@@ -1,6 +1,6 @@
 //go:build windows
 
-package vspk
+package spkui
 
 import "syscall"
 

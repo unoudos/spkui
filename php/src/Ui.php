@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Vspk;
+namespace Spkui;
 
-require_once __DIR__ . '/Vspk.php';
+require_once __DIR__ . '/Spkui.php';
 
 /**
- * Vspk\Ui — ventanas con widgets desde PHP, sin escribir HTML. Misma capa que vspk_ui.h (C), vspk.ui (Python) y vspk/ui (JS/TS).
+ * Spkui\Ui — ventanas con widgets desde PHP, sin escribir HTML. Misma capa que spkui_ui.h (C), spkui.ui (Python) y spkui/ui (JS/TS).
  *
  *   require 'vendor/autoload.php';       // o: require 'src/Ui.php';
- *   use Vspk\Ui;
+ *   use Spkui\Ui;
  *
  *   Ui::window('Contador', 360, 260);
  *   Ui::h1('Contador');
@@ -31,14 +31,14 @@ require_once __DIR__ . '/Vspk.php';
  * Contenedores con función:  Ui::row(function () { … })   ·   Ui::card(['class' => 'x'], function () { … })   (también col, div, box).
  * Eventos: Ui::on('id', fn($v) => …) — $v es el valor (slider, input, select, checkbox); los botones no llevan valor.
  *          Ui::on('*', fn($id, $v) => …) recibe los que no tienen manejador; 'ui:ready' = ventana construida (carga aquí los datos).
- * Un atributo mal escrito se avisa por stderr al abrir la ventana ("[vspk-ui] warn: … ¿Quisiste decir "step"?").
+ * Un atributo mal escrito se avisa por stderr al abrir la ventana ("[spkui-ui] warn: … ¿Quisiste decir "step"?").
  * Solo desde la línea de comandos (php demo.php): abre una ventana de escritorio. Requiere ext-ffi.
  */
 final class Ui
 {
     private const MAXDEPTH = 32;
 
-    private static string $title = 'vspk';
+    private static string $title = 'spkui';
     private static int $w = 480, $h = 360, $flags = 0;
     private static string $theme = 'light', $primary = '';
     private static array $root = [];
@@ -48,7 +48,7 @@ final class Ui
     private static array $handlers = [];
 
     /** Empieza una ventana nueva (descarta lo anterior; los Ui::on ya registrados se conservan). */
-    public static function window(string $title = 'vspk', int $width = 480, int $height = 360, array $opts = []): void
+    public static function window(string $title = 'spkui', int $width = 480, int $height = 360, array $opts = []): void
     {
         self::$title = $title; self::$w = $width; self::$h = $height;
         self::$theme = $opts['theme'] ?? 'light'; self::$primary = $opts['primary'] ?? '';
@@ -65,7 +65,7 @@ final class Ui
             $k = (string) $k0;
             if (strlen($k) > 1 && substr($k, -1) === '_') $k = substr($k, 0, -1);
             if ($k === 't' || $k === 'c' || !preg_match('/^[A-Za-z0-9_-]+$/', $k)) {
-                fwrite(STDERR, "[vspk-ui] atributo ignorado: nombre no válido \"$k0\"\n"); continue;
+                fwrite(STDERR, "[spkui-ui] atributo ignorado: nombre no válido \"$k0\"\n"); continue;
             }
             if ($v === null) continue;
             if (is_float($v) && !is_finite($v)) $v = 0;
@@ -96,7 +96,7 @@ final class Ui
     public static function box(string $tag, $a, $b = null): void
     {
         [$attrs, $fn] = is_callable($a) && $b === null ? [[], $a] : [$a, $b];
-        if (count(self::$path) >= self::MAXDEPTH) throw new \RuntimeException('vspk.ui: demasiados contenedores anidados');
+        if (count(self::$path) >= self::MAXDEPTH) throw new \RuntimeException('spkui.ui: demasiados contenedores anidados');
         $i = self::add($tag, $attrs, null, true);
         self::$path[] = $i;
         try { $fn(); } finally { array_pop(self::$path); }
@@ -171,7 +171,7 @@ final class Ui
         $hasV = is_array($v) && array_key_exists('v', $v);
         if (strncmp($name, 'ui:', 3) === 0 && $name !== 'ui:ready') {
             $m = is_array($v) && isset($v['v']) ? (string) $v['v'] : $data;
-            fwrite(STDERR, '[vspk-ui] ' . substr($name, 3) . ": $m\n");
+            fwrite(STDERR, '[spkui-ui] ' . substr($name, 3) . ": $m\n");
             return;
         }
         try {
@@ -212,26 +212,26 @@ final class Ui
             $s = $_SERVER['SCRIPT_FILENAME'] ?? '';
             $baseDir = ($s !== '' && ($r = realpath($s)) !== false) ? dirname($r) : (getcwd() ?: '.');
         }
-        Vspk::onMessage(fn(string $n, string $d) => self::dispatch($n, $d));
-        return Vspk::run(self::page(), self::$title, self::$w, self::$h, $baseDir, self::$flags);
+        Spkui::onMessage(fn(string $n, string $d) => self::dispatch($n, $d));
+        return Spkui::run(self::page(), self::$title, self::$w, self::$h, $baseDir, self::$flags);
     }
 
     // cambios en la ventana abierta (desde un manejador)
-    public static function eval(string $js): int { return Vspk::eval($js); }
-    public static function close(): int          { return Vspk::close(); }
+    public static function eval(string $js): int { return Spkui::eval($js); }
+    public static function close(): int          { return Spkui::close(); }
 
     private static function num($v) { return is_float($v) && !is_finite($v) ? 0 : $v; }
     public static function set(string $key, $value): int
     {
-        return Vspk::eval('Ui.set(' . json_encode($key) . ',' . json_encode(self::num($value)) . ')');
+        return Spkui::eval('Ui.set(' . json_encode($key) . ',' . json_encode(self::num($value)) . ')');
     }
     private static function plotCall(string $fn, string $id, array $data): int
     {
-        return Vspk::eval("Ui.$fn(" . json_encode($id) . ',' . json_encode(array_map([self::class, 'num'], array_values($data))) . ')');
+        return Spkui::eval("Ui.$fn(" . json_encode($id) . ',' . json_encode(array_map([self::class, 'num'], array_values($data))) . ')');
     }
     /** Temporizador en la página: cada $ms llega el evento $name (sin datos) a Ui::on($name). */
-    public static function every(string $name, int $ms): int { return Vspk::eval('Ui.every(' . json_encode($name) . ',' . $ms . ')'); }
-    public static function cancel(string $name): int         { return Vspk::eval('Ui.cancel(' . json_encode($name) . ')'); }
+    public static function every(string $name, int $ms): int { return Spkui::eval('Ui.every(' . json_encode($name) . ',' . $ms . ')'); }
+    public static function cancel(string $name): int         { return Spkui::eval('Ui.cancel(' . json_encode($name) . ')'); }
     /** Sustituye los datos de una gráfica. */
     public static function plotData(string $id, array $data): int { return self::plotCall('plot', $id, $data); }
     /** Añade un valor o una lista a una gráfica (se desplaza). */

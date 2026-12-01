@@ -1,4 +1,4 @@
-// vspk — capa de compatibilidad entre motores (WebView2/Chromium, WebKitGTK, WKWebView).
+// spkui — capa de compatibilidad entre motores (WebView2/Chromium, WebKitGTK, WKWebView).
 // Se inyecta antes que el código de la página. Todo es condicional: si el motor ya trae la función, no se toca nada.
 (function () {
   'use strict';
@@ -12,9 +12,9 @@
   if (!window.structuredClone) window.structuredClone = v => JSON.parse(JSON.stringify(v));
   if (!(window.crypto && crypto.randomUUID) && window.crypto) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 
-  // ── 2. File System Access (showOpenFilePicker / showSaveFilePicker) con los diálogos nativos de vspk ──
-  // WebKit no los tiene. Solo texto (readFile/writeFile de vspk).
-  const V = () => window.__vspk;
+  // ── 2. File System Access (showOpenFilePicker / showSaveFilePicker) con los diálogos nativos de spkui ──
+  // WebKit no los tiene. Solo texto (readFile/writeFile de spkui).
+  const V = () => window.__spkui;
   const abort = () => new DOMException('The user aborted a request.', 'AbortError');
   const base = p => String(p).split(/[\\/]/).pop();
   function handleFor(path) {
@@ -70,14 +70,14 @@
     }
     async function init() {
       for (const n of Array.from(document.querySelectorAll('style, link[rel=stylesheet]'))) {
-        if (n.dataset && n.dataset.vspkCm) continue;
+        if (n.dataset && n.dataset.spkuiCm) continue;
         let txt = '';
         try { txt = n.tagName === 'STYLE' ? n.textContent : await (await fetch(n.href)).text(); } catch (e) { continue; }
         if (txt.indexOf('color-mix') < 0) continue;
-        const st = document.createElement('style'); st.dataset.vspkCm = '1';
+        const st = document.createElement('style'); st.dataset.spkuiCm = '1';
         n.after(st); originals.set(st, txt);
         if (n.tagName === 'STYLE') n.textContent = ''; else n.disabled = true;
-        if (n.tagName === 'STYLE') n.dataset.vspkCm = '1';
+        if (n.tagName === 'STYLE') n.dataset.spkuiCm = '1';
       }
       apply();
     }

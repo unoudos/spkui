@@ -1,9 +1,9 @@
 # Analizador de espectro: Julia calcula (FFT radix-2 propia, promedio de varias señales, picos con interpolación parabólica)
 # y la página dibuja (ejes, rejilla, picos marcados). Sin paquetes externos.
 # Desde la carpeta julia/:   julia --project=. examples/espectro.jl
-# Carga Vspk desde ../src: funciona con doble clic / «Abrir con julia.exe» (sin --project=.)
-include(joinpath(@__DIR__, "..", "src", "Vspk.jl"))
-using .Vspk
+# Carga Spkui desde ../src: funciona con doble clic / «Abrir con julia.exe» (sin --project=.)
+include(joinpath(@__DIR__, "..", "src", "Spkui.jl"))
+using .Spkui
 
 const FS = 1024.0
 const PROMEDIOS = 8                       # espectros promediados: alisa el suelo de ruido y deja los picos claros
@@ -105,7 +105,7 @@ canvas{display:block;margin:6px 18px;background:#0b0f16;border:1px solid #232c3f
 #info{margin:8px 18px;padding:8px 12px;background:#17202e;border-left:3px solid #4c9aff;border-radius:4px;font-size:13px}
 </style>
 <h1>Analizador de espectro · Julia</h1>
-<p class=sub>Señal y FFT calculadas en Julia · interfaz HTML/Canvas en vspk</p>
+<p class=sub>Señal y FFT calculadas en Julia · interfaz HTML/Canvas en spkui</p>
 <div class=ctl>
 <div><label>Frecuencia 1: <b id=l1></b> Hz</label><input id=f1 type=range min=5 max=480 step=1 value=50></div>
 <div><label>Frecuencia 2: <b id=l2></b> Hz</label><input id=f2 type=range min=5 max=480 step=1 value=120></div>
@@ -121,7 +121,7 @@ canvas{display:block;margin:6px 18px;background:#0b0f16;border:1px solid #232c3f
 var $=function(i){return document.getElementById(i)};
 function send(){
   $('l1').textContent=$('f1').value;$('l2').textContent=$('f2').value;$('l3').textContent=(+$('noise').value).toFixed(2);
-  vspk_emit('params',{f1:+$('f1').value,f2:+$('f2').value,noise:+$('noise').value,n:+$('n').value,hann:$('hann').checked?1:0});
+  spkui_emit('params',{f1:+$('f1').value,f2:+$('f2').value,noise:+$('noise').value,n:+$('n').value,hann:$('hann').checked?1:0});
 }
 function grid(g,w,h,xs,ys,fx,fy){
   g.fillStyle='#0b0f16';g.fillRect(0,0,w,h);g.strokeStyle='#1d2638';g.fillStyle='#5c6b87';g.font='11px sans-serif';g.lineWidth=1;
@@ -152,4 +152,4 @@ setTimeout(send,150);
 </script>
 """
 
-run_html(HTML; title = "Espectro · Julia + vspk", width = 960, height = 720)
+run_html(HTML; title = "Espectro · Julia + spkui", width = 960, height = 720)

@@ -1,11 +1,11 @@
 // serial.rs — puerto serie para la página: USB (Arduino, ESP32, CH340…) y también Bluetooth SPP emparejado (Windows lo expone como COMx).
 //
-//   __vspk.invoke('serialList',  { scan? })             → [{ port, tipo, desc }]   (scan:true añade los BLE cercanos como ble:<id>, ver ble.rs)
-//   __vspk.invoke('serialOpen',  { port, baud })        → id         (baud por defecto 9600)
-//   __vspk.invoke('serialWrite', { id, line, nl })      → true       (nl=false no añade el salto de línea)
-//   __vspk.invoke('serialClose', { id })                → true
-//   El puerto empuja a la página, por postMessage: { __vspk_serial: id, k: 'data', line }  (una por línea; una línea sin terminar se entrega
-//   tras 150 ms de silencio),  { __vspk_serial: id, k: 'err', line }  y al cerrarse  { __vspk_serial: id, k: 'close' }.
+//   __spkui.invoke('serialList',  { scan? })             → [{ port, tipo, desc }]   (scan:true añade los BLE cercanos como ble:<id>, ver ble.rs)
+//   __spkui.invoke('serialOpen',  { port, baud })        → id         (baud por defecto 9600)
+//   __spkui.invoke('serialWrite', { id, line, nl })      → true       (nl=false no añade el salto de línea)
+//   __spkui.invoke('serialClose', { id })                → true
+//   El puerto empuja a la página, por postMessage: { __spkui_serial: id, k: 'data', line }  (una por línea; una línea sin terminar se entrega
+//   tras 150 ms de silencio),  { __spkui_serial: id, k: 'err', line }  y al cerrarse  { __spkui_serial: id, k: 'close' }.
 //
 // Mismo estilo que proc.rs; en Android lo hace SerialBridge.kt con el mismo protocolo.
 use serde_json::{json, Value};
@@ -65,7 +65,7 @@ impl SerialBridge {
 
     fn emit(&self, id: u64, k: &str, line: &str) {
         let lit = serde_json::to_string(line).unwrap_or_else(|_| "\"\"".into());
-        self.push(format!("window.postMessage({{__vspk_serial:{id},k:\"{k}\",line:{lit}}},'*')"));
+        self.push(format!("window.postMessage({{__spkui_serial:{id},k:\"{k}\",line:{lit}}},'*')"));
     }
 
     fn list(&self, scan: bool) -> Result<Value, String> {
@@ -117,7 +117,7 @@ impl SerialBridge {
                 }
             }
             me.inner.lock().unwrap().ports.remove(&id);
-            me.push(format!("window.postMessage({{__vspk_serial:{id},k:\"close\"}},'*')"));
+            me.push(format!("window.postMessage({{__spkui_serial:{id},k:\"close\"}},'*')"));
         });
         Ok(json!(id))
     }

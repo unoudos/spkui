@@ -1,6 +1,6 @@
-// sql.rs — puente SQLite para vspk (rusqlite con SQLite incluido).
+// sql.rs — puente SQLite para spkui (rusqlite con SQLite incluido).
 //
-// Comandos del IPC /invoke (mismos nombres y formas que Ipc.kt/SqlBridge.kt en vspk-android):
+// Comandos del IPC /invoke (mismos nombres y formas que Ipc.kt/SqlBridge.kt en spkui-android):
 //
 //   sqlOpen  { name }                 → { db, path }     abre/crea <datos de la app>/<name>.db
 //   sqlExec  { db, sql, params? }     → { changes, lastId }
@@ -29,7 +29,7 @@ pub struct SqlBridge {
     inner: Mutex<Inner>,
 }
 
-/// Carpeta de datos de una app: %LOCALAPPDATA%\vspk\data\<app> (Windows),
+/// Carpeta de datos de una app: %LOCALAPPDATA%\spkui\data\<app> (Windows),
 /// $XDG_DATA_HOME o ~/.local/share en Linux. `app` se sanea para usarlo como nombre de carpeta.
 pub fn app_data_dir(app: &str) -> PathBuf {
     let slug: String = app
@@ -42,7 +42,7 @@ pub fn app_data_dir(app: &str) -> PathBuf {
         .or_else(|| std::env::var_os("XDG_DATA_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join("vspk").join("data").join(slug)
+    base.join("spkui").join("data").join(slug)
 }
 
 fn db_file_name(name: &str) -> Result<String, String> {
@@ -87,7 +87,7 @@ impl SqlBridge {
         }
         std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
         let conn = Connection::open(&path).map_err(|e| e.to_string())?;
-        // Sin WAL a propósito: un único fichero .db que se puede copiar entre vspk y vspk-android.
+        // Sin WAL a propósito: un único fichero .db que se puede copiar entre spkui y spkui-android.
         conn.execute_batch("PRAGMA foreign_keys = ON;").map_err(|e| e.to_string())?;
         let id = g.next;
         g.next += 1;
@@ -216,7 +216,7 @@ mod tests {
     use super::*;
 
     fn bridge() -> (SqlBridge, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("vspk_sql_test_{}_{}", std::process::id(), rand_suffix()));
+        let dir = std::env::temp_dir().join(format!("spkui_sql_test_{}_{}", std::process::id(), rand_suffix()));
         (SqlBridge::new(dir.clone()), dir)
     }
     fn rand_suffix() -> u128 {

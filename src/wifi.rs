@@ -1,7 +1,7 @@
-// wifi.rs — redes Wi-Fi cercanas para el comando IPC `wifiScan` de vspk.
+// wifi.rs — redes Wi-Fi cercanas para el comando IPC `wifiScan` de spkui.
 //   Windows: `netsh wlan show networks mode=bssid`   (las etiquetas cambian con el idioma: se lee por posición)
 //   Linux:   `nmcli -t -f SSID,BSSID,SIGNAL,CHAN,FREQ,SECURITY dev wifi list`
-// Solo usa std: el parser se puede probar sin compilar el resto de vspk.
+// Solo usa std: el parser se puede probar sin compilar el resto de spkui.
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Net {

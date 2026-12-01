@@ -1,13 +1,13 @@
 # Licencias de terceros
 
-vspk es software libre bajo licencia **MIT** (ver `LICENSE`), © 2026 Victor (@uno_u_dos). Funciona gracias al trabajo de muchas otras personas.
-Esta lista reconoce a quienes hicieron posible vspk. Cada proyecto conserva su propia licencia y su copyright.
+spkui es software libre bajo licencia **MIT** (ver `LICENSE`), © 2026 Victor (@uno_u_dos). Funciona gracias al trabajo de muchas otras personas.
+Esta lista reconoce a quienes hicieron posible spkui. Cada proyecto conserva su propia licencia y su copyright.
 
 > Generado a partir de `Cargo.lock`. Cubre las dependencias que se compilan en **Windows** (267 crates). Falta repetirlo con la compilación de Linux y macOS (más crates de GTK/WebKitGTK, D-Bus, Cocoa…), y revisar las licencias que indican «ver archivo».
 
 ## 1. Componentes principales
 
-| Proyecto | Para qué se usa en vspk | Licencia |
+| Proyecto | Para qué se usa en spkui | Licencia |
 |---|---|---|
 | [wry](https://github.com/tauri-apps/wry) | WebView nativo (WebView2 en Windows, WebKitGTK en Linux, WKWebView en macOS) | Apache-2.0 o MIT |
 | [tao](https://github.com/tauri-apps/tao) | Ventanas y bucle de eventos | Apache-2.0 |
@@ -21,9 +21,9 @@ Esta lista reconoce a quienes hicieron posible vspk. Cada proyecto conserva su p
 | [tokio](https://github.com/tokio-rs/tokio) | Runtime asíncrono | MIT |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Motor web en Windows (runtime de Microsoft, no se incluye; se usa el instalado en el sistema) | Términos de Microsoft |
 
-En Linux, vspk usa GTK 3 y WebKitGTK del sistema (LGPL), enlazados dinámicamente: no se incluyen en vspk.
+En Linux, spkui usa GTK 3 y WebKitGTK del sistema (LGPL), enlazados dinámicamente: no se incluyen en spkui.
 
-## 2. Librerías JavaScript que distribuye Spork (no forman parte de `vspk.dll`)
+## 2. Librerías JavaScript que distribuye Spork (no forman parte de `spkui.dll`)
 
 | Proyecto | Versión | Licencia | Notas |
 |---|---|---|---|

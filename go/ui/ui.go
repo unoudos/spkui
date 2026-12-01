@@ -1,5 +1,5 @@
-// Package ui: ventanas con widgets desde Go, sin escribir HTML (misma capa que vspk_ui.h de C, vspk.ui de
-// Python, etc.). Se apoya en el paquete vspk (WebView nativo) y en el ui.js que lleva la propia librería.
+// Package ui: ventanas con widgets desde Go, sin escribir HTML (misma capa que spkui_ui.h de C, spkui.ui de
+// Python, etc.). Se apoya en el paquete spkui (WebView nativo) y en el ui.js que lleva la propia librería.
 //
 //	ui.Window("Contador", 360, 260)
 //	ui.H1("Contador")
@@ -25,7 +25,7 @@
 // Eventos: ui.On("freq", func(v any){…}) para sliders/inputs/selects/checkbox (v: float64, string o bool);
 // ui.OnClick("id", func(){…}) para botones; ui.OnAny(func(id string, v any){…}) para los demás;
 // ui.OnReady(func(){…}) = ventana construida (carga aquí los datos).
-// Un atributo mal escrito se avisa por stderr al abrir la ventana ("[vspk-ui] warn: … ¿quisiste decir "step"?").
+// Un atributo mal escrito se avisa por stderr al abrir la ventana ("[spkui-ui] warn: … ¿quisiste decir "step"?").
 package ui
 
 import (
@@ -37,15 +37,15 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/unoudos/vspk"
+	spkui "github.com/unoudos/spkui/go"
 )
 
-// Flags de la ventana (los mismos que vspk).
+// Flags de la ventana (los mismos que spkui).
 const (
-	Devtools    = vspk.Devtools
-	Frameless   = vspk.Frameless
-	AlwaysOnTop = vspk.AlwaysOnTop
-	NoDmabuf    = vspk.NoDmabuf
+	Devtools    = spkui.Devtools
+	Frameless   = spkui.Frameless
+	AlwaysOnTop = spkui.AlwaysOnTop
+	NoDmabuf    = spkui.NoDmabuf
 )
 
 // A son los atributos de un widget (nombres de HTML). Un valor nil se omite; "class_" se escribe "class_" o "class".
@@ -68,7 +68,7 @@ type ctx struct {
 var g = newCtx()
 
 func newCtx() *ctx {
-	c := &ctx{title: "vspk", w: 480, h: 360, theme: "light", state: map[string]any{},
+	c := &ctx{title: "spkui", w: 480, h: 360, theme: "light", state: map[string]any{},
 		handlers: map[string]func(any, bool){}}
 	c.stack = []*[]any{&c.root}
 	return c
@@ -123,7 +123,7 @@ func node(tag, text string, a A) map[string]any {
 			k = k[:len(k)-1]
 		}
 		if !validName(k) {
-			fmt.Fprintf(os.Stderr, "[vspk-ui] atributo ignorado: nombre no válido %q\n", k)
+			fmt.Fprintf(os.Stderr, "[spkui-ui] atributo ignorado: nombre no válido %q\n", k)
 			continue
 		}
 		if v == nil {
@@ -149,7 +149,7 @@ func Box(tag string, a A, fn func()) {
 	kids := []any{}
 	if fn != nil {
 		if len(g.stack) >= maxDepth {
-			panic("vspk/ui: demasiados contenedores anidados")
+			panic("spkui/ui: demasiados contenedores anidados")
 		}
 		g.stack = append(g.stack, &kids)
 		func() {
@@ -311,7 +311,7 @@ func Bool(v any) bool {
 func safe(fn func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "[vspk-ui] error en manejador: %v\n", r)
+			fmt.Fprintf(os.Stderr, "[spkui-ui] error en manejador: %v\n", r)
 		}
 	}()
 	fn()
@@ -327,7 +327,7 @@ func dispatch(name, data string) {
 		if !hasV {
 			v = data
 		}
-		fmt.Fprintf(os.Stderr, "[vspk-ui] %s: %v\n", name[3:], v)
+		fmt.Fprintf(os.Stderr, "[spkui-ui] %s: %v\n", name[3:], v)
 		return
 	}
 	if f, ok := g.handlers[name]; ok && name != "*" {
@@ -377,15 +377,15 @@ func Run() (int, error) { return RunDir(".") }
 
 // RunDir como Run, con carpeta base para los archivos propios de la página.
 func RunDir(baseDir string) (int, error) {
-	if err := vspk.OnMessage(dispatch); err != nil {
+	if err := spkui.OnMessage(dispatch); err != nil {
 		return -1, err
 	}
-	return vspk.Run(Page(), vspk.Options{Title: g.title, Width: g.w, Height: g.h, BaseDir: baseDir, Flags: g.flags})
+	return spkui.Run(Page(), spkui.Options{Title: g.title, Width: g.w, Height: g.h, BaseDir: baseDir, Flags: g.flags})
 }
 
 // Eval y Close actúan sobre la ventana abierta (desde un manejador o desde otra goroutine).
-func Eval(code string) int { return vspk.Eval(code) }
-func Close() int           { return vspk.Close() }
+func Eval(code string) int { return spkui.Eval(code) }
+func Close() int           { return spkui.Close() }
 
 // Set cambia un valor (slider, texto enlazado con Bind, etc.) en la página.
 func Set(key string, value any) int { return Eval("Ui.set(" + js(key) + "," + js(clean(value)) + ")") }

@@ -1,10 +1,10 @@
 {
-  "name": "unoudos/vspk",
-  "description": "Ventanas de escritorio con HTML/CSS/JS (WebView nativo) desde PHP, sin Electron: vspk como librería nativa vía FFI.",
+  "name": "unoudos/spkui",
+  "description": "Ventanas de escritorio con HTML/CSS/JS (WebView nativo) desde PHP, sin Electron: spkui como librería nativa vía FFI.",
   "type": "library",
   "license": "MIT",
   "authors": [{ "name": "Victor (@uno_u_dos)", "homepage": "https://github.com/unoudos" }],
   "require": { "php": ">=7.4", "ext-ffi": "*" },
-  "autoload": { "psr-4": { "Vspk\\": "src/" } },
-  "keywords": ["gui", "webview", "desktop", "ffi", "vspk"]
+  "autoload": { "psr-4": { "Spkui\\": "src/" } },
+  "keywords": ["gui", "webview", "desktop", "ffi", "spkui"]
 }

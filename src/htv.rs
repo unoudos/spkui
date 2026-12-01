@@ -2,12 +2,12 @@
 //
 // ── Tipos de archivo ──────────────────────────────────────────────────────────
 //
-//  .htv  → ventana nativa normal, gestionada por vspk-wm como cualquier ventana
+//  .htv  → ventana nativa normal, gestionada por spkui-wm como cualquier ventana
 //  .whtv → escritorio del WM: fullscreen + frameless por defecto, siempre al fondo
 //
 // ── Frontmatter (líneas clave: valor al inicio del archivo) ──────────────────
 //
-//  title:         Nombre de la ventana         (default: "vspk")
+//  title:         Nombre de la ventana         (default: "spkui")
 //  width:         Ancho en px                  (default: 1024)
 //  height:        Alto en px                   (default: 768)
 //  min_width:     Ancho mínimo                 (default: 0)
@@ -23,7 +23,7 @@
 //                 vacío      → cerrar normalmente
 //                 hide       → ocultar ventana (no cerrar)
 //                 minimize   → minimizar (no cerrar)
-//                 confirm    → preguntar al JS vía vspk:closeRequested
+//                 confirm    → preguntar al JS vía spkui:closeRequested
 //                 exec:<cmd> → ejecutar comando y cerrar
 //  url:           URL a abrir en WebView       (modo PWA/web app)
 //  pwa:           true/false — frameless auto  (default: false)
@@ -72,7 +72,7 @@ pub struct HtvConfig {
 impl Default for HtvConfig {
     fn default() -> Self {
         HtvConfig {
-            title:         "vspk".into(),
+            title:         "spkui".into(),
             width:         1024,
             height:        768,
             min_width:     0,

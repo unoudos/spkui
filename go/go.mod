@@ -1,4 +1,4 @@
-module github.com/unoudos/vspk
+module github.com/unoudos/spkui/go
 
 go 1.25.0
 

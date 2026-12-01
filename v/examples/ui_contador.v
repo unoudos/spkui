@@ -1,10 +1,10 @@
 // Contador con la capa de widgets (sin HTML). Ejecutar desde la carpeta v/:
 //   v -path ".|@vlib|@vmodules" run examples/ui_contador.v
-import vspk
+import spkui
 
 struct App {
 mut:
-	u &vspk.Ui = unsafe { nil }
+	u &spkui.Ui = unsafe { nil }
 	n int
 }
 
@@ -24,11 +24,11 @@ fn on_event(id string, _data string, user voidptr) {
 }
 
 fn main() {
-	lib := vspk.load('') or {
+	lib := spkui.load('') or {
 		eprintln(err)
 		exit(1)
 	}
-	mut u := vspk.new_ui(lib, 'Contador', 360, 260)
+	mut u := spkui.new_ui(lib, 'Contador', 360, 260)
 	mut app := &App{
 		u: u
 	}

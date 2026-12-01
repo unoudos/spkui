@@ -1,11 +1,11 @@
-Primero: cargo build --release   (en la carpeta vspk-dll)
+Primero: cargo build --release   (en la carpeta spkui-dll)
 
-Linux:      gcc demo_contador.c -I. -L../target/release -lvspk -Wl,-rpath,../target/release -o demo
-Windows/MinGW:  gcc demo_contador.c -I. ../target/release/vspk.dll -o demo.exe      (vspk.dll junto al exe al ejecutar)
-Windows/MSVC:   cl demo_contador.c /I. ../target/release/vspk.dll.lib                (cargo la genera con la DLL)
+Linux:      gcc demo_contador.c -I. -L../target/release -lspkui -Wl,-rpath,../target/release -o demo
+Windows/MinGW:  gcc demo_contador.c -I. ../target/release/spkui.dll -o demo.exe      (spkui.dll junto al exe al ejecutar)
+Windows/MSVC:   cl demo_contador.c /I. ../target/release/spkui.dll.lib                (cargo la genera con la DLL)
 
 Si no quieres enlazar, carga la DLL en tiempo de ejecución con LoadLibrary/GetProcAddress (Windows) o dlopen/dlsym (Linux)
-y usa las mismas 6 funciones de vspk_dll.h.
+y usa las mismas 6 funciones de spkui_dll.h.
 
 En lite_editor (Windows): Construir > Compilar (F9) deja demo_contador.exe junto al fuente (el Run lo compila a %TEMP%).
-Al ejecutar el .exe, vspk.dll tiene que estar junto a él (o en el PATH): copia C:\spork\vspk.dll a esa carpeta.
+Al ejecutar el .exe, spkui.dll tiene que estar junto a él (o en el PATH): copia C:\spork\spkui.dll a esa carpeta.

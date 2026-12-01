@@ -1,17 +1,21 @@
+## Renombrado vspk → spkui
+- Todo pasa a llamarse spkui (librería, funciones `spkui_*`, `window.spkui_emit`, `SPKUI_*`, paquete `spkui`).
+- Alias de retrocompatibilidad: símbolos `vspk_*` en la DLL, `window.vspk_emit`, `VSPK_DLL`, paquete Python `vspk`.
+
 # Cambios — 0.2.0-beta.1: varias ventanas en la DLL
 
 - **`src/ffi.rs`** — la DLL ya no se limita a una ventana por proceso. Cada ventana tiene un id y su propio canal de JS.
-  Llama a `vspk_open*` / `vspk_run_html*` desde hilos distintos (Windows y Linux; en macOS el bucle de eventos solo puede vivir en el hilo principal → una ventana).
-  - `vspk_eval` / `vspk_close` / `vspk_set_message_callback` siguen igual: apuntan a la ventana del hilo (dentro de un callback) o a la última abierta.
-  - Nuevos: `vspk_current_window`, `vspk_eval_to(id, js)`, `vspk_close_window(id)`, `vspk_set_message_callback_ex(cb, user)` (el callback recibe el id),
-    `vspk_open_win(path, flags, &id)` y `vspk_run_html_win(..., &id)`.
-- **Kotlin (`import "vspk"`)** — quitado el límite de una ventana: cada `spawn` abre su ventana en un hilo con `vspk_open`.
+  Llama a `spkui_open*` / `spkui_run_html*` desde hilos distintos (Windows y Linux; en macOS el bucle de eventos solo puede vivir en el hilo principal → una ventana).
+  - `spkui_eval` / `spkui_close` / `spkui_set_message_callback` siguen igual: apuntan a la ventana del hilo (dentro de un callback) o a la última abierta.
+  - Nuevos: `spkui_current_window`, `spkui_eval_to(id, js)`, `spkui_close_window(id)`, `spkui_set_message_callback_ex(cb, user)` (el callback recibe el id),
+    `spkui_open_win(path, flags, &id)` y `spkui_run_html_win(..., &id)`.
+- **Kotlin (`import "spkui"`)** — quitado el límite de una ventana: cada `spawn` abre su ventana en un hilo con `spkui_open`.
 
-# Cambios — capa `vspk-ui` (nov 2026)
+# Cambios — capa `spkui-ui` (nov 2026)
 
 Apps con ventana en ~10 líneas, en muchos lenguajes, con los nombres de etiquetas y atributos de HTML.
 Todo comparte el mismo vocabulario (`c/ui/UI.md`) y el mismo renderer (`c/ui/ui.js`).
-El modo clásico sigue funcionando: puedes seguir usando tu propio HTML con `vspk_run_html`.
+El modo clásico sigue funcionando: puedes seguir usando tu propio HTML con `spkui_run_html`.
 
 ## Núcleo
 
@@ -31,11 +35,11 @@ Cada uno usa la forma más natural de su lenguaje para anidar widgets.
 
 | Lenguaje | Fichero | Estilo |
 |---|---|---|
-| C | `c/ui/vspk_ui.h` | `UI_ROW { … }` |
-| Python | `python/src/vspk/ui.py` | `with ui.row():` |
+| C | `c/ui/spkui_ui.h` | `UI_ROW { … }` |
+| Python | `python/src/spkui/ui.py` | `with ui.row():` |
 | TypeScript/JS | `ts/src/ui.ts` (+ export `./ui` en `package.json`) | closures |
 | PHP | `php/src/Ui.php` | closures |
-| V | `v/vspk/ui.v` | `u.row() … u.end()` |
+| V | `v/spkui/ui.v` | `u.row() … u.end()` |
 | Julia | `julia/src/Ui.jl` | `row() do … end` (`bind_text`, `run_ui`, `eval_js`, `close_window`) |
 | Go | `go/ui/ui.go` | `ui.Row(func(){…})`, `ui.RowA(ui.A{…}, fn)`, `ui.On/OnClick/OnReady/OnAny` |
 
@@ -54,9 +58,9 @@ Cada uno usa la forma más natural de su lenguaje para anidar widgets.
 - Sintaxis: `window "Título", ancho, alto { … }` con argumentos posicionales por etiqueta y `nombre: valor`;
   `state "k", v` para el estado; el programa va dentro de la página con `ui.on/set/get/every/cancel/plot_data/push`.
 - El compilador se actualizó en el repo de Spork (`src/core/window.ts`, `assets`, `emitter_web`, `spork_core`, `spork.ts`, README):
-  el compilador en JS embebido (`src/web/sporkc.core.js`) se regeneró con `sync:vspk` y aquí lleva el soporte de `window`.
+  el compilador en JS embebido (`src/web/sporkc.core.js`) se regeneró con `sync:spkui` y aquí lleva el soporte de `window`.
 
 ## Notas
 
-- Se unificaron las carpetas: `vspk` es ahora el único repo; los duplicados quedaron en `old/duplicados/`.
+- Se unificaron las carpetas: `spkui` es ahora el único repo; los duplicados quedaron en `old/duplicados/`.
 - `v/` solo cambia de modo de fichero (sin cambios de contenido).

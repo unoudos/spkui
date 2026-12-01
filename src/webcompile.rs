@@ -1,8 +1,8 @@
-// webcompile.rs — el compilador de Spork DENTRO del WebView (igual que vspk Android): sin spork.exe ni Bun.
+// webcompile.rs — el compilador de Spork DENTRO del WebView (igual que spkui Android): sin spork.exe ni Bun.
 //
 // Flujo: la ventana abre una página «bootstrap» que carga sporkc.core.js (src-web/core, sin Bun) y compila el .htv/.htx/.spk
 // leyendo los archivos por /__fs/…; luego hace POST del HTML a /__compiled y recarga «/», que ya sirve la página compilada.
-// VSPK_NO_WEBVIEW_COMPILE=1 lo desactiva (se usa `spork --print-html` como antes).
+// SPKUI_NO_WEBVIEW_COMPILE=1 lo desactiva (se usa `spork --print-html` como antes).
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -19,8 +19,8 @@ static COMPILED: Mutex<Option<String>> = Mutex::new(None);
 static ASSETS: Mutex<Option<HashMap<String, Vec<u8>>>> = Mutex::new(None);
 static HEAD_INJECT: Mutex<String> = Mutex::new(String::new());
 
-/// ¿Está activo el compilador en el WebView? (VSPK_NO_WEBVIEW_COMPILE=1 lo desactiva)
-pub fn enabled() -> bool { std::env::var_os("VSPK_NO_WEBVIEW_COMPILE").is_none() }
+/// ¿Está activo el compilador en el WebView? (SPKUI_NO_WEBVIEW_COMPILE=1 lo desactiva)
+pub fn enabled() -> bool { std::env::var_os("SPKUI_NO_WEBVIEW_COMPILE").is_none() }
 
 /// ¿Esta entrada se compila en el WebView? (.htv/.htx siempre; .spk solo si es visual y no es un target nativo)
 pub fn applicable(spk_file: &Path, src: &str) -> bool {
@@ -51,7 +51,7 @@ pub fn bootstrap_for(entry: &str) -> String {
 
 pub fn is_bootstrap(html: &str) -> bool { html.contains(MARK) }
 
-/// Texto que debe ir justo después de <head> en la página ya compilada (p. ej. window.__vspk_args).
+/// Texto que debe ir justo después de <head> en la página ya compilada (p. ej. window.__spkui_args).
 pub fn set_head_inject(s: String) { *HEAD_INJECT.lock().unwrap() = s; }
 
 /// Página compilada (si el bootstrap ya la ha entregado).
@@ -78,12 +78,12 @@ fn send(stream: &mut TcpStream, status: u16, ct: &str, body: &[u8]) {
     let _ = stream.write_all(body);
 }
 
-/// Carpetas donde buscar «libs/<nombre>.spk» (el «/spork» del compilador): VSPK_LIBS, junto a spork.exe/esta DLL, C:\spork.
+/// Carpetas donde buscar «libs/<nombre>.spk» (el «/spork» del compilador): SPKUI_LIBS, junto a spork.exe/esta DLL, C:\spork.
 fn spork_roots() -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = Vec::new();
-    if let Some(p) = std::env::var_os("VSPK_LIBS") { v.push(PathBuf::from(p)); }
+    if let Some(p) = std::env::var_os("SPKUI_LIBS") { v.push(PathBuf::from(p)); }
     if let Some(p) = std::env::var_os("SPORK_EXE") { if let Some(d) = Path::new(&p).parent() { v.push(d.to_path_buf()); } }
-    if let Some(p) = std::env::var_os("VSPK_DLL") { if let Some(d) = Path::new(&p).parent() { v.push(d.to_path_buf()); } }
+    if let Some(p) = std::env::var_os("SPKUI_DLL").or_else(|| std::env::var_os("VSPK_DLL")) { if let Some(d) = Path::new(&p).parent() { v.push(d.to_path_buf()); } }
     if let Ok(e) = std::env::current_exe() { if let Some(d) = e.parent() { v.push(d.to_path_buf()); } }
     if cfg!(windows) { v.push(PathBuf::from(r"C:\spork")); }
     v

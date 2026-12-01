@@ -1,7 +1,7 @@
 // ble.rs — UART por Bluetooth LE para serial("ble:<id>") en escritorio (btleplug). Lo usa serial.rs, con el mismo protocolo de la página:
 //   serialList { scan: true } → incluye los BLE cercanos (≈3 s)  { port: "ble:<id>", tipo: "ble", desc: nombre }
 //   serialOpen { port: "ble:<id>" } → id   ·   serialWrite { id, line, nl }   ·   serialClose { id }
-//   y por postMessage: { __vspk_serial: id, k: 'data' | 'err' | 'close', line }  (igual que serial.rs).
+//   y por postMessage: { __spkui_serial: id, k: 'data' | 'err' | 'close', line }  (igual que serial.rs).
 // UART soportados: Nordic UART (nRF, micro:bit, ESP32 NUS) y módulos tipo HM-10/JDY (servicio FFE0, característica FFE1).
 // btleplug es async: aquí vive un runtime de tokio propio, que solo se crea la primera vez que se usa BLE.
 // En Android lo hace SerialBridge.kt (openBle). En Windows el BLE de btleplug usa WinRT; no hace falta emparejar.
@@ -68,7 +68,7 @@ impl BleBridge {
 
     fn emit(&self, id: u64, k: &str, line: &str) {
         let lit = serde_json::to_string(line).unwrap_or_else(|_| "\"\"".into());
-        self.push(format!("window.postMessage({{__vspk_serial:{id},k:\"{k}\",line:{lit}}},'*')"));
+        self.push(format!("window.postMessage({{__spkui_serial:{id},k:\"{k}\",line:{lit}}},'*')"));
     }
 
     async fn adapter(&self) -> Result<Adapter, String> {
@@ -186,7 +186,7 @@ impl BleBridge {
         }
         let _ = p.disconnect().await;
         self.ports.lock().unwrap().remove(&id);
-        self.push(format!("window.postMessage({{__vspk_serial:{id},k:\"close\"}},'*')"));
+        self.push(format!("window.postMessage({{__spkui_serial:{id},k:\"close\"}},'*')"));
     }
 
     pub fn write(&self, id: u64, line: &str, nl: bool) -> Result<Value, String> {

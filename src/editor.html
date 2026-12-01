@@ -58,18 +58,18 @@ body.basic #editor ::selection{color:#0000aa}
   function showErr(m) { var e = $('errs'); e.innerHTML = ''; if (m) { var d = document.createElement('div'); d.textContent = m; e.appendChild(d); } e.style.display = m ? 'block' : 'none'; }
   function save() {
     clearTimeout(saveT);
-    return __vspk.writeFile(FILE, ed.text()).then(function () { saved = true; setState('guardado'); showErr(''); },
+    return __spkui.writeFile(FILE, ed.text()).then(function () { saved = true; setState('guardado'); showErr(''); },
       function (e) { setState('error al guardar'); showErr('No se pudo guardar: ' + (e && e.message || e)); });
   }
   function onChange() { saved = false; setState('…'); clearTimeout(saveT); saveT = setTimeout(save, 600); }
-  function run() { save().then(function () { return __vspk.invoke('launch', { path: FILE, edit: false }); }).catch(function (e) { showErr(String(e && e.message || e)); }); }
-  __vspk.readFile(FILE).then(function (doc) {
+  function run() { save().then(function () { return __spkui.invoke('launch', { path: FILE, edit: false }); }).catch(function (e) { showErr(String(e && e.message || e)); }); }
+  __spkui.readFile(FILE).then(function (doc) {
     ed = __createEditor({ parent: $('editor'), doc: doc, onChange: onChange, html: /\.html?$/i.test(FILE) });
     if (/\.html?$/i.test(FILE)) goSpork();
     ed.view.focus();
   }, function (e) { showErr('No se pudo abrir: ' + (e && e.message || e)); });
-  function setBasic(on) { document.body.classList.toggle('basic', on); try { localStorage.setItem('vspk_basic', on ? '1' : '0'); } catch (e) {} }
-  try { if (localStorage.getItem('vspk_basic') === '1') setBasic(true); } catch (e) {}
+  function setBasic(on) { document.body.classList.toggle('basic', on); try { localStorage.setItem('spkui_basic', on ? '1' : '0'); } catch (e) {} }
+  try { if (localStorage.getItem('spkui_basic') === '1') setBasic(true); } catch (e) {}
   $('basic').onclick = function () { setBasic(!document.body.classList.contains('basic')); if (ed) ed.view.focus(); };
   // en un HTML con <script type="text/spork">: el cursor empieza dentro del bloque Spork, para escribir el codigo directamente
   function goSpork() {
@@ -93,10 +93,10 @@ body.basic #editor ::selection{color:#0000aa}
     var ext = n.split('.').pop().toLowerCase(), base = n.split('/').pop().replace(/\.[^.]+$/, '');
     var sep = FILE.indexOf('\\') >= 0 ? '\\' : '/', dir = FILE.replace(/[\\\/][^\\\/]*$/, '').replace(/[\\\/]assets$/i, ''), full = dir + sep + n.replace(/\//g, sep);
     $('new').style.display = 'none';
-    __vspk.exists(full).then(function (ex) {
+    __spkui.exists(full).then(function (ex) {
       if (ex && !confirm('Ya existe ' + n + '. Abrirlo?')) return;
-      var w = ex ? Promise.resolve() : __vspk.writeFile(full, (TPLN[ext] || '').replace(/NOMBRE/g, base));
-      return w.then(function () { return __vspk.invoke('launch', { path: full, edit: true }); });
+      var w = ex ? Promise.resolve() : __spkui.writeFile(full, (TPLN[ext] || '').replace(/NOMBRE/g, base));
+      return w.then(function () { return __spkui.invoke('launch', { path: full, edit: true }); });
     }).catch(function (e) { showErr('No se pudo crear: ' + (e && e.message || e)); });
   };
   $('newname').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('newok').click(); else if (e.key === 'Escape') $('newno').click(); });
@@ -108,13 +108,13 @@ body.basic #editor ::selection{color:#0000aa}
   function setFs(n) {
     FS = Math.max(FS_MIN, Math.min(FS_MAX, Math.round(n)));
     document.body.classList.add('fs'); document.body.style.setProperty('--fs', FS + 'px');
-    try { localStorage.setItem('vspk_fs', String(FS)); } catch (e) {}
+    try { localStorage.setItem('spkui_fs', String(FS)); } catch (e) {}
     if (ed) ed.view.requestMeasure();
     setState(FS + ' px');
   }
   function curFs() { if (FS) return FS; var sc = document.querySelector('#editor .cm-scroller'); return sc ? parseFloat(getComputedStyle(sc).fontSize) || 14 : 14; }
-  function resetFs() { FS = 0; document.body.classList.remove('fs'); document.body.style.removeProperty('--fs'); try { localStorage.removeItem('vspk_fs'); } catch (e) {} if (ed) ed.view.requestMeasure(); setState('letra por defecto'); }
-  try { var f0 = parseInt(localStorage.getItem('vspk_fs'), 10); if (f0) setFs(f0); } catch (e) {}
+  function resetFs() { FS = 0; document.body.classList.remove('fs'); document.body.style.removeProperty('--fs'); try { localStorage.removeItem('spkui_fs'); } catch (e) {} if (ed) ed.view.requestMeasure(); setState('letra por defecto'); }
+  try { var f0 = parseInt(localStorage.getItem('spkui_fs'), 10); if (f0) setFs(f0); } catch (e) {}
   document.addEventListener('wheel', function (e) { if (!e.ctrlKey) return; e.preventDefault(); setFs(curFs() + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey && !e.altKey) {
@@ -125,6 +125,6 @@ body.basic #editor ::selection{color:#0000aa}
     if (e.key === 'F5' || (e.ctrlKey && e.key === 'Enter')) { e.preventDefault(); if (ed) run(); }
     else if (e.ctrlKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); if (ed) save(); }
   });
-  window.addEventListener('beforeunload', function () { if (ed && !saved) __vspk.writeFile(FILE, ed.text()); });
+  window.addEventListener('beforeunload', function () { if (ed && !saved) __spkui.writeFile(FILE, ed.text()); });
 })();
 </script></body></html>

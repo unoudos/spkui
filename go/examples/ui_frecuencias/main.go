@@ -1,4 +1,4 @@
-// Receptor de frecuencias (equivalente a demo_ui.c) con vspk/ui.   go run ./examples/ui_frecuencias
+// Receptor de frecuencias (equivalente a demo_ui.c) con spkui/ui.   go run ./examples/ui_frecuencias
 package main
 
 import (
@@ -6,7 +6,7 @@ import (
 	"math"
 	"math/rand"
 
-	"github.com/unoudos/vspk/ui"
+	"github.com/unoudos/spkui/go/ui"
 )
 
 const N = 256

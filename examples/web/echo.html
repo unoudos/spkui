@@ -34,13 +34,13 @@
   </div>
 
   <script>
-    // Página → programa: vspk_emit(nombre, datos) llega al callback del lenguaje (on_message / onMessage…)
+    // Página → programa: spkui_emit(nombre, datos) llega al callback del lenguaje (on_message / onMessage…)
     function emitir(event, payload) {
-      vspk_emit(event, payload);
+      spkui_emit(event, payload);
       log(`[página→programa] ${event}: ${JSON.stringify(payload)}`);
     }
 
-    // Programa → página: el programa llama a window.onHost({...}) con vspk_eval
+    // Programa → página: el programa llama a window.onHost({...}) con spkui_eval
     window.onHost = function(msg) { log(`[programa→página] ${JSON.stringify(msg)}`); };
 
     function log(msg) {

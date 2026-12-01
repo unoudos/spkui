@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "vspk"
+name = "spkui"
 version = "0.2.0b1"
 description = "Ventanas de escritorio con HTML/CSS/JS desde Python (WebView nativo, sin Electron)"
 readme = "README.md"
@@ -15,4 +15,4 @@ authors = [{ name = "Victor (@uno_u_dos)" }]
 where = ["src"]
 
 [tool.setuptools.package-data]
-vspk = ["_lib/*"]
+spkui = ["_lib/*"]

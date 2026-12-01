@@ -1,12 +1,12 @@
-// nativemenu.rs — barra de menú nativa del sistema para vspk (crate `muda`)
+// nativemenu.rs — barra de menú nativa del sistema para spkui (crate `muda`)
 //
 // Protocolo (sin cambios en las librerías de cliente):
-//   1. vspk inyecta `window.__vspk_native_menu_ok = true` en cada página.
+//   1. spkui inyecta `window.__spkui_native_menu_ok = true` en cada página.
 //   2. El HTML de menú de las librerías (MenuBar/Menu/MenuItem) se detecta ese flag y envía por IPC
 //        { cmd: "setMenu", menu: [ { label, items: [ { id, label, accel } | { sep: true } ] } ] }
-//   3. vspk construye el menú con muda y lo engancha a la ventana; después llama a
-//        window.__vspk_menu_ok()   → la página oculta su barra HTML y desactiva sus atajos.
-//   4. Al elegir un elemento, vspk llama a window.__vspk_menu_click("<id>") y la página hace
+//   3. spkui construye el menú con muda y lo engancha a la ventana; después llama a
+//        window.__spkui_menu_ok()   → la página oculta su barra HTML y desactiva sus atajos.
+//   4. Al elegir un elemento, spkui llama a window.__spkui_menu_click("<id>") y la página hace
 //      `.click()` sobre el botón original: se ejecuta el mismo callback que en la barra HTML.
 //   Si algo falla (sin flag, .exe antiguo, error al crear el menú) la barra HTML sigue funcionando.
 
@@ -29,7 +29,7 @@ pub fn build(spec: &Value) -> Option<Menu> {
     // macOS: el primer submenú es el de la aplicación.
     #[cfg(target_os = "macos")]
     {
-        let app = Submenu::new("vspk", true);
+        let app = Submenu::new("spkui", true);
         let _ = app.append(&PredefinedMenuItem::about(None, None));
         let _ = app.append(&PredefinedMenuItem::separator());
         let _ = app.append(&PredefinedMenuItem::quit(None));

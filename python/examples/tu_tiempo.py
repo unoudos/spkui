@@ -1,8 +1,8 @@
-"""Pronóstico del tiempo (Málaga): Python descarga el XML de tutiempo.net y lo envía a la página con vspk.eval."""
+"""Pronóstico del tiempo (Málaga): Python descarga el XML de tutiempo.net y lo envía a la página con spkui.eval."""
 import json, os, sys, threading, urllib.request
 import xml.etree.ElementTree as ET
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))   # usar el vspk del repo sin instalar
-import vspk
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))   # usar el spkui del repo sin instalar
+import spkui
 
 XML_URL = "http://xml.tutiempo.net/xml/3589.xml"
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'examples', 'web')
@@ -25,15 +25,15 @@ def cargar():
             "icono": icono(d.findtext("icono") or "", "https://v5i.tutiempo.net/wi/01/50/"),
             "luna": icono(d.findtext("ico_fase_luna") or "", "https://v5i.tutiempo.net/wmi/01/"),
         }
-        vspk.eval("window.onTiempo(%s)" % json.dumps(datos))
+        spkui.eval("window.onTiempo(%s)" % json.dumps(datos))
     except Exception as e:
-        vspk.eval("window.onTiempoError(%s)" % json.dumps(str(e)))
+        spkui.eval("window.onTiempoError(%s)" % json.dumps(str(e)))
 
 def on_msg(name, data):
     if name == "actualizar":
         threading.Thread(target=cargar, daemon=True).start()   # sin bloquear la ventana
 
-vspk.on_message(on_msg)
+spkui.on_message(on_msg)
 threading.Timer(1.0, cargar).start()   # carga inicial cuando la página ya está lista
 html = open(os.path.join(WEB, "tiempo.html"), encoding="utf-8").read()
-vspk.run(html, title="Pronóstico del Tiempo - Málaga", width=450, height=560)
+spkui.run(html, title="Pronóstico del Tiempo - Málaga", width=450, height=560)

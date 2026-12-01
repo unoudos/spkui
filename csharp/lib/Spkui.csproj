@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PackageId>Spkui</PackageId>
+    <AssemblyName>SpkuiNet</AssemblyName><!-- no puede llamarse Spkui: en Windows chocaría con spkui.dll (la librería nativa) -->
+    <Version>0.2.0-beta.1</Version>
+    <Authors>Victor (@uno_u_dos)</Authors>
+    <Description>Ventanas de escritorio con HTML/CSS/JS desde C# (WebView nativo, sin Electron). Descarga la librería nativa de la release de GitHub al primer uso.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>gui;webview;desktop;html;spkui</PackageTags>
+    <RepositoryUrl>https://github.com/unoudos/spkui</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

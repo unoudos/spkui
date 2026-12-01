@@ -1,18 +1,18 @@
-//! API de Rust: `use vspk;` y abrir una ventana con HTML, sin pasar por la interfaz C.
+//! API de Rust: `use spkui;` y abrir una ventana con HTML, sin pasar por la interfaz C.
 //!
 //! ```no_run
-//! fn main() -> Result<(), vspk::Error> {
-//!     vspk::on_message(|name, data| {
+//! fn main() -> Result<(), spkui::Error> {
+//!     spkui::on_message(|name, data| {
 //!         println!("{name} {data}");
-//!         vspk::eval("document.title = 'recibido'");
+//!         spkui::eval("document.title = 'recibido'");
 //!     });
-//!     vspk::run_html("<button onclick=\"vspk_emit('clic', {})\">Pulsa</button>",
-//!                    &vspk::Options { title: "Demo".into(), width: 400, height: 300, ..Default::default() })
+//!     spkui::run_html("<button onclick=\"spkui_emit('clic', {})\">Pulsa</button>",
+//!                    &spkui::Options { title: "Demo".into(), width: 400, height: 300, ..Default::default() })
 //! }
 //! ```
 //! `run_html` bloquea hasta que se cierra la ventana y debe llamarse desde el hilo principal.
 //! `eval` y `close` se pueden llamar desde otros hilos o dentro del manejador de mensajes.
-//! Desde la página: `vspk_emit("nombre", datos)` llega a `on_message(|nombre, json| ...)`.
+//! Desde la página: `spkui_emit("nombre", datos)` llega a `on_message(|nombre, json| ...)`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,7 +29,7 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Window(e) => write!(f, "no se pudo crear la ventana: {e}"),
-            Error::Panic => write!(f, "pánico interno de vspk"),
+            Error::Panic => write!(f, "pánico interno de spkui"),
         }
     }
 }
@@ -51,7 +51,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options {
-            title: "vspk".into(),
+            title: "spkui".into(),
             width: 800,
             height: 600,
             base_dir: None,
@@ -62,7 +62,7 @@ impl Default for Options {
     }
 }
 
-/// Registra el manejador de los `vspk_emit(nombre, datos)` de la página (datos = JSON como texto).
+/// Registra el manejador de los `spkui_emit(nombre, datos)` de la página (datos = JSON como texto).
 pub fn on_message<F: Fn(&str, &str) + Send + Sync + 'static>(f: F) {
     if let Ok(mut g) = crate::ffi::RUST_HANDLER.lock() {
         *g = Some(Arc::new(f));

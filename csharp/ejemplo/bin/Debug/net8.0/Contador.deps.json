@@ -1,0 +1,38 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v8.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v8.0": {
+      "Contador/1.0.0": {
+        "dependencies": {
+          "Spkui": "0.2.0-beta.1"
+        },
+        "runtime": {
+          "Contador.dll": {}
+        }
+      },
+      "Spkui/0.2.0-beta.1": {
+        "runtime": {
+          "SpkuiNet.dll": {
+            "fileVersion": "0.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Contador/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Spkui/0.2.0-beta.1": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

@@ -1,7 +1,7 @@
-// htx_pty.rs — PTY para htx/spk en vspk
+// htx_pty.rs — PTY para htx/spk en spkui
 //
 // Flujo:
-//   vspk abre app.htx / app.spk (consola)
+//   spkui abre app.htx / app.spk (consola)
 //   → llama a launch_htx_pty
 //   → lanza `spork run <archivo>` en la PTY nativa
 //   → spork.exe decide el runtime internamente (.wasm → wasmtime, .spk → bun, etc.)
@@ -99,7 +99,7 @@ fn launch_cmd(exe: &str, args: &[&str], cwd: &Path, _title: &str) {
 
 // ── Fase 2: PTY embebido en ventana tao ──────────────────────────────────────
 // Reemplazará launch_cmd cuando tengamos el renderer de texto.
-// El PTY vive dentro de la ventana vspk, no abre consola del sistema.
+// El PTY vive dentro de la ventana spkui, no abre consola del sistema.
 
 #[allow(dead_code)]
 pub fn launch_htx_pty_embedded(file_abs: &Path, cols: u16, rows: u16) -> anyhow::Result<()> {

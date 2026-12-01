@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara todo lo necesario para compilar y usar vspk en Linux y macOS, y lo compila.
+# Prepara todo lo necesario para compilar y usar spkui en Linux y macOS, y lo compila.
 # Uso:  ./instala.sh          (pide sudo solo para los paquetes del sistema en Linux)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -47,12 +47,12 @@ cargo build --release
 
 EXT=so; [ "$OS" = "Darwin" ] && EXT=dylib
 echo
-echo "Listo: target/release/libvspk.$EXT"
+echo "Listo: target/release/libspkui.$EXT"
 echo "Ahora:  c/ui/compila.sh  (ejemplo en C)   ·   python/examples/ui_contador.py   ·   go/compila.txt"
 echo "Opcional según lo que uses: Python 3, Go, PHP, Julia, V. (Bun ya queda instalado; reabre la terminal para tenerlo en el PATH.)"
 
 # 5) Android (opcional):  ./instala.sh android
-#    Deja JDK 17 + Android SDK (plataforma 35, build-tools) para compilar vspk-android y los .apk de Spork (#@kt).
+#    Deja JDK 17 + Android SDK (plataforma 35, build-tools) para compilar spkui-android y los .apk de Spork (#@kt).
 #    Gradle y el plugin de Kotlin los descarga solo el gradlew del proyecto.
 if [ "${1:-}" = "android" ]; then
   echo "== Android: JDK 17 y SDK"
@@ -69,6 +69,6 @@ if [ "${1:-}" = "android" ]; then
   fi
   yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
   "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-  echo "Listo. En vspk-android crea local.properties con:  sdk.dir=$ANDROID_HOME"
-  echo "Compilar:  cd ../vspk-android && ./gradlew assembleDebug"
+  echo "Listo. En spkui-android crea local.properties con:  sdk.dir=$ANDROID_HOME"
+  echo "Compilar:  cd ../spkui-android && ./gradlew assembleDebug"
 fi

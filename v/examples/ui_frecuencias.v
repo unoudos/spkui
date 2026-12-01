@@ -1,6 +1,6 @@
 // Receptor de frecuencias (equivalente a demo_ui.c, ui_frecuencias.py/.ts/.php). Ejecutar desde la carpeta v/:
 //   v -path ".|@vlib|@vmodules" run examples/ui_frecuencias.v
-import vspk
+import spkui
 import math
 import rand
 
@@ -8,7 +8,7 @@ const n_pts = 256
 
 struct App {
 mut:
-	u         &vspk.Ui = unsafe { nil }
+	u         &spkui.Ui = unsafe { nil }
 	freq      f64      = 433.9
 	gain      f64      = 40.0
 	barriendo bool
@@ -48,11 +48,11 @@ fn on_event(id string, data string, user voidptr) {
 			espectro(a)
 		}
 		'freq' {
-			a.freq = vspk.ui_num(data)
+			a.freq = spkui.ui_num(data)
 			espectro(a)
 		}
 		'gain' {
-			a.gain = vspk.ui_num(data)
+			a.gain = spkui.ui_num(data)
 			espectro(a)
 		}
 		'barrido' { // pulsa: empieza a barrer 430→440; otra vez: para
@@ -87,23 +87,23 @@ fn on_event(id string, data string, user voidptr) {
 			espectro(a)
 		}
 		'modo' {
-			a.u.set_str('estado', 'modo ${vspk.ui_str(data)}')
+			a.u.set_str('estado', 'modo ${spkui.ui_str(data)}')
 		}
 		'avg' {
-			a.promediar = vspk.ui_bool(data)
+			a.promediar = spkui.ui_bool(data)
 			a.prom = []f64{}
-			a.u.set_str('estado', if vspk.ui_bool(data) { 'promediado ON' } else { 'promediado OFF' })
+			a.u.set_str('estado', if spkui.ui_bool(data) { 'promediado ON' } else { 'promediado OFF' })
 		}
 		else {}
 	}
 }
 
 fn main() {
-	lib := vspk.load('') or {
+	lib := spkui.load('') or {
 		eprintln(err)
 		exit(1)
 	}
-	mut u := vspk.new_ui(lib, 'Receptor', 520, 680)
+	mut u := spkui.new_ui(lib, 'Receptor', 520, 680)
 	mut app := &App{
 		u: u
 	}

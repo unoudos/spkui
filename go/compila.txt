@@ -6,11 +6,11 @@ Go no necesita compilador de C (usa purego). Desde esta carpeta (go\):
   go build -o iss.exe ./examples/iss_tracker
   go build -o echo.exe ./examples/echo
 
-La librería se busca en este orden: variable VSPK_DLL, junto al .exe, lib\, ..\target\release, y en Windows
-C:\spork y C:\spork_studio. Para llevarte el .exe a otro sitio, copia vspk.dll (libvspk.so / libvspk.dylib) a su lado.
+La librería se busca en este orden: variable SPKUI_DLL, junto al .exe, lib\, ..\target\release, y en Windows
+C:\spork y C:\spork_studio. Para llevarte el .exe a otro sitio, copia spkui.dll (libspkui.so / libspkui.dylib) a su lado.
 
-  PowerShell:  $env:VSPK_DLL="C:\spork\vspk.dll"; .\contador.exe
-  Linux/mac:   VSPK_DLL=/ruta/libvspk.so ./contador
+  PowerShell:  $env:SPKUI_DLL="C:\spork\spkui.dll"; .\contador.exe
+  Linux/mac:   SPKUI_DLL=/ruta/libspkui.so ./contador
 
 En lite_editor: Run = go run · Construir > Compilar (F9) = deja main.exe junto al fuente.
 Los ejemplos echo e iss_tracker leen ..\examples\web\*.html: ejecútalos con el directorio actual en go\ (si no, no encuentran la página).

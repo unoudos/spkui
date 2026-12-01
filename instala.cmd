@@ -1,5 +1,5 @@
 @echo off
-rem Prepara todo lo necesario para compilar y usar vspk en Windows, y lo compila.
+rem Prepara todo lo necesario para compilar y usar spkui en Windows, y lo compila.
 rem Necesita winget (viene con Windows 10/11). Si pide permisos de administrador, acepta.
 cd /d "%~dp0"
 
@@ -34,7 +34,7 @@ echo == cargo build --release
 cargo build --release || (echo Fallo al compilar & pause & exit /b 1)
 
 echo.
-echo Listo: target\release\vspk.dll
+echo Listo: target\release\spkui.dll
 echo Ahora:  c\ui\compila.cmd  (ejemplo en C)  -  python\examples\ui_contador.py  -  go\compila.txt
 echo Opcional segun lo que uses: Python 3, Go, PHP, Julia, V. (Si Bun se acaba de instalar, abre otra ventana para tenerlo en el PATH.)
 if /i not "%~1"=="android" goto fin
@@ -47,7 +47,7 @@ if not exist "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" (
 )
 echo y| call "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" --licenses >nul
 call "%ANDROID_HOME%\cmdline-tools\latest\bin\sdkmanager.bat" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-echo Listo. En vspk-android, local.properties:  sdk.dir=%ANDROID_HOME:\=\\%
-echo Compilar:  cd ..\vspk-android ^&^& gradlew.bat assembleDebug
+echo Listo. En spkui-android, local.properties:  sdk.dir=%ANDROID_HOME:\=\\%
+echo Compilar:  cd ..\spkui-android ^&^& gradlew.bat assembleDebug
 :fin
 pause

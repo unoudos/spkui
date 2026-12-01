@@ -1,8 +1,8 @@
 // Desde la carpeta go:   go run ./examples/ui_contador
-// (VSPK_DLL=ruta\vspk.dll si la librería no está junto al ejecutable ni en lib\)
+// (SPKUI_DLL=ruta\spkui.dll si la librería no está junto al ejecutable ni en lib\)
 package main
 
-import "github.com/unoudos/vspk/ui"
+import "github.com/unoudos/spkui/go/ui"
 
 func main() {
 	ui.Window("Contador", 360, 260)
