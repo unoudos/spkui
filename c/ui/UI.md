@@ -55,6 +55,9 @@ Admiten hijos. En cada lenguaje se escriben como un **bloque** del propio lengua
 | JS / TS, PHP, Go | `ui.row(() => { … })` (función anónima) |
 | C++ | `ui::row([]{ … });` (con atributos: `ui::row({{"align","start"}}, []{ … });`) |
 | C# | `Ui.Row(() => { … });` (con atributos: `Ui.Row(new { align = "start" }, () => { … });`) |
+| Java | `Ui.row(() -> { … });` (con atributos al final: `Ui.row(() -> { … }, "align", "start");`) · `dev.spkui.Ui` |
+| Kotlin | `Ui.row({ … })` (misma clase Java; con atributos: `Ui.row({ … }, "align", "start")`) |
+| Rust | `ui::row(&[], || { … });` (con atributos: `&[("align", ui::json!("start"))]`) · `spkui::ui` |
 | V | `u.row()` … `u.end()` (sin bloque: las funciones anónimas de V no capturan variables sin lista) |
 
 En C no se puede salir de un bloque con `break`, `return` ni `goto`: se saltaría el cierre.

@@ -20,6 +20,7 @@ mod proc;
 mod spkui_ipc;
 pub mod ffi;
 pub mod api;
+pub mod ui;
 pub use api::{close, eval, on_message, run_html, Error, Options};
 mod fetchproxy;
 
