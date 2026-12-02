@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <Nullable>enable</Nullable>
+    <IsAotCompatible>true</IsAotCompatible><!-- avisa en la compilación si algo se rompería con Native AOT / recorte -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile><!-- los /// viajan en el paquete: IntelliSense para quien lo instale -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <ImplicitUsings>disable</ImplicitUsings>
     <PackageId>Spkui</PackageId>
     <AssemblyName>SpkuiNet</AssemblyName><!-- no puede llamarse Spkui: en Windows chocaría con spkui.dll (la librería nativa) -->

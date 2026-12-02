@@ -20,3 +20,8 @@ _to_delete/
 # binarios de los ejemplos en Linux/macOS
 c/ui/demo_ui
 c/ui/demo_ui_debug
+
+# artefactos de compilacion de C#
+csharp/**/bin/
+csharp/**/obj/
+csharp/ejemplo-un-archivo/**/*_net/

@@ -96,7 +96,12 @@ public static class Spkui
     /// <summary>Registra (o quita, con null) el manejador de los spkui_emit(nombre, datos) de la página.</summary>
     public static void OnMessage(Action<string, string>? handler)
     {
-        keep = handler == null ? null : (n, d, _) => handler(Marshal.PtrToStringUTF8(n) ?? "", Marshal.PtrToStringUTF8(d) ?? "");
+        // Una excepción que escapara de aquí volvería al código nativo y cerraría el proceso sin decir nada: se captura y se muestra.
+        keep = handler == null ? null : (n, d, _) =>
+        {
+            try { handler(Marshal.PtrToStringUTF8(n) ?? "", Marshal.PtrToStringUTF8(d) ?? ""); }
+            catch (Exception e) { Console.Error.WriteLine("spkui: error en OnMessage: " + e); }
+        };
         spkui_set_message_callback(keep, IntPtr.Zero);
     }
 

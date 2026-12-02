@@ -2,7 +2,7 @@
 
 Capa declarativa sobre `spkui.dll`: el programa (C, Python, PHP, JS, Go, V…) describe la ventana con **nombres y atributos de HTML**, sin escribir HTML, y `ui.js` la pinta con `spork.css`. El vocabulario está definido una sola vez, en `SCHEMA` de `ui.js`; este documento lo refleja y `check_ui.js` comprueba que coinciden.
 
-Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **JS/TS** (`spkui/ui`) y **PHP** (`Spkui\Ui`) hechos, **V** (`spkui.ui`), **Julia** (`Ui.jl`) y **Go** (`spkui/ui`) hechos. Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
+Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **JS/TS** (`spkui/ui`), **PHP** (`Spkui\Ui`), **C#** (`Ui`) y **C++** (`spkui_ui.hpp`) hechos, **V** (`spkui.ui`), **Julia** (`Ui.jl`) y **Go** (`spkui/ui`) hechos. Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
 
 ## Dos modos (conviven)
 
@@ -53,6 +53,8 @@ Admiten hijos. En cada lenguaje se escriben como un **bloque** del propio lengua
 | Go | `ui.Row(func() { … })` (con atributos: `ui.RowA(ui.A{…}, func() { … })`) |
 | Spork | `row { … }` |
 | JS / TS, PHP, Go | `ui.row(() => { … })` (función anónima) |
+| C++ | `ui::row([]{ … });` (con atributos: `ui::row({{"align","start"}}, []{ … });`) |
+| C# | `Ui.Row(() => { … });` (con atributos: `Ui.Row(new { align = "start" }, () => { … });`) |
 | V | `u.row()` … `u.end()` (sin bloque: las funciones anónimas de V no capturan variables sin lista) |
 
 En C no se puede salir de un bloque con `break`, `return` ni `goto`: se saltaría el cierre.
