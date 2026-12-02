@@ -145,40 +145,111 @@ pub unsafe extern "C" fn spkui_run_html(
     cfg.devtools = flags & 1 != 0;
     cfg.frameless = flags & 2 != 0;
     cfg.always_on_top = flags & 4 != 0;
-    match catch_unwind(AssertUnwindSafe(|| crate::launch_window(html, cfg, None))) {
+    match catch_unwind(AssertUnwindSafe(|| crate::launch_window(html, cfg))) {
         Ok(Ok(())) => 0,
         Ok(Err(e)) => { eprintln!("[spkui] error al crear la ventana: {e}"); -4 }
         Err(_) => { set_eval(None); -5 }
     }
 }
 
-/// Abre un .htv / .spk / .wsk en este proceso y NO vuelve hasta que se cierra la ventana.
-/// Compilar código Spork requiere spork.exe en PATH o SPORK_EXE=ruta (un .htv que ya es HTML no lo necesita).
-/// Mismos flags y códigos que spkui_run_html; -4 si falla compilar/abrir (el motivo sale por stderr).
+/// Abre una ventana con ese HTML y la configuración JSON (ver config_from_json: title, width, height, min_width, min_height, x, y,
+/// fullscreen, frameless, always_on_top, transparent, devtools, on_close, dir, icon, ctx, bridge_port). Bloquea hasta que se cierra.
+/// `ctx` es el texto que el anfitrión recibe en sus manejadores (spkui_set_command_handler / spkui_set_route_handler).
+/// html puede ser NULL o vacío si el anfitrión sirve "/" con su manejador de rutas. Códigos como spkui_run_html.
 #[no_mangle]
-pub unsafe extern "C" fn spkui_open(path: *const c_char, flags: u32) -> c_int {
-    let Some(path) = opt_str(path) else { return -2 };
+pub unsafe extern "C" fn spkui_run_window(html: *const c_char, config_json: *const c_char) -> c_int {
+    let html = opt_str(html).unwrap_or_default();
+    let cfg: serde_json::Value = match opt_str(config_json) {
+        Some(s) if !s.trim().is_empty() => match serde_json::from_str(&s) { Ok(v) => v, Err(e) => { eprintln!("[spkui] configuración JSON no válida: {e}"); return -2 } },
+        _ => serde_json::json!({}),
+    };
     #[cfg(target_os = "linux")]
-    if flags & 8 != 0 && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+    if cfg["linux_dmabuf_off"].as_bool().unwrap_or(false) && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
-    match catch_unwind(AssertUnwindSafe(|| crate::open_path(std::path::Path::new(&path), flags))) {
+    match catch_unwind(AssertUnwindSafe(|| crate::run_window(html, &cfg))) {
         Ok(Ok(())) => 0,
-        Ok(Err(e)) => { eprintln!("[spkui] {e}"); -4 }
+        Ok(Err(e)) => { eprintln!("[spkui] error al crear la ventana: {e}"); -4 }
         Err(_) => { set_eval(None); -5 }
     }
 }
 
-/// Como `spkui --config ventana.json`: lee un JSON con { file, title, width, height, icon, devtools, ... } y abre la ventana
-/// en este proceso. Es lo que usa el compilador de Spork (spork --config …). Bloquea hasta que se cierra; códigos como spkui_open.
+// ── Gancho del anfitrión ───────────────────────────────────────────────────────
+// spkui es solo la ventana y el transporte. Lo que la página pide y el núcleo no conoce (sqlOpen, serialList, ping…) y las rutas HTTP
+// que el servidor local no atiende, se ofrecen al anfitrión (spork.exe) por estos manejadores. Son síncronos: el manejador responde
+// llamando a spkui_reply / spkui_reply_http dentro de la propia llamada y devuelve 1 (atendido) o 0 (no es suyo).
+
+pub type CommandCb = unsafe extern "C" fn(user: *mut c_void, ctx: *const c_char, win: u64, cmd: *const c_char, args_json: *const c_char, reply: *mut c_void) -> c_int;
+pub type RouteCb   = unsafe extern "C" fn(user: *mut c_void, ctx: *const c_char, win: u64, method: *const c_char, path: *const c_char, body: *const u8, body_len: usize, reply: *mut c_void) -> c_int;
+pub type ClosedCb  = unsafe extern "C" fn(user: *mut c_void, ctx: *const c_char, win: u64);
+
+static CMD_HANDLER:    Mutex<Option<(CommandCb, usize)>> = Mutex::new(None);
+static ROUTE_HANDLER:  Mutex<Option<(RouteCb, usize)>>   = Mutex::new(None);
+static CLOSED_HANDLER: Mutex<Option<(ClosedCb, usize)>>  = Mutex::new(None);
+
+struct CmdReply { ok: bool, json: String }
+pub(crate) struct HttpResp { pub status: u16, pub mime: String, pub body: Vec<u8> }
+
+/// Registra (o quita, con NULL) el manejador de comandos del anfitrión.
 #[no_mangle]
-pub unsafe extern "C" fn spkui_open_config(config_path: *const c_char) -> c_int {
-    let Some(path) = opt_str(config_path) else { return -2 };
-    match catch_unwind(AssertUnwindSafe(|| crate::open_config(std::path::Path::new(&path)))) {
-        Ok(Ok(())) => 0,
-        Ok(Err(e)) => { eprintln!("[spkui] {e}"); -4 }
-        Err(_) => { set_eval(None); -5 }
-    }
+pub extern "C" fn spkui_set_command_handler(cb: Option<CommandCb>, user: *mut c_void) {
+    if let Ok(mut g) = CMD_HANDLER.lock() { *g = cb.map(|f| (f, user as usize)); }
+}
+/// Registra (o quita) el manejador de rutas HTTP del anfitrión.
+#[no_mangle]
+pub extern "C" fn spkui_set_route_handler(cb: Option<RouteCb>, user: *mut c_void) {
+    if let Ok(mut g) = ROUTE_HANDLER.lock() { *g = cb.map(|f| (f, user as usize)); }
+}
+/// Registra (o quita) el aviso de ventana cerrada, para que el anfitrión libere lo suyo.
+#[no_mangle]
+pub extern "C" fn spkui_set_closed_handler(cb: Option<ClosedCb>, user: *mut c_void) {
+    if let Ok(mut g) = CLOSED_HANDLER.lock() { *g = cb.map(|f| (f, user as usize)); }
+}
+
+/// Respuesta de un comando: ok=1 con el resultado en JSON, ok=0 con el mensaje de error en `json_or_error`. Solo dentro del manejador.
+#[no_mangle]
+pub unsafe extern "C" fn spkui_reply(reply: *mut c_void, ok: c_int, json_or_error: *const c_char) {
+    if reply.is_null() { return; }
+    let r = &mut *(reply as *mut CmdReply);
+    r.ok = ok != 0;
+    r.json = opt_str(json_or_error).unwrap_or_default();
+}
+/// Respuesta de una ruta HTTP. Solo dentro del manejador; copia el cuerpo.
+#[no_mangle]
+pub unsafe extern "C" fn spkui_reply_http(reply: *mut c_void, status: c_int, mime: *const c_char, body: *const u8, body_len: usize) {
+    if reply.is_null() { return; }
+    let r = &mut *(reply as *mut HttpResp);
+    r.status = status as u16;
+    r.mime = opt_str(mime).unwrap_or_else(|| "application/octet-stream".into());
+    r.body = if body.is_null() { Vec::new() } else { std::slice::from_raw_parts(body, body_len).to_vec() };
+}
+
+pub(crate) fn has_route_handler() -> bool { ROUTE_HANDLER.lock().map(|g| g.is_some()).unwrap_or(false) }
+
+pub(crate) fn host_command(ctx: &str, win: u64, cmd: &str, args: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
+    let (cb, user) = CMD_HANDLER.lock().ok().and_then(|g| *g)?;
+    let (c_ctx, c_cmd, c_args) = (CString::new(ctx).ok()?, CString::new(cmd).ok()?, CString::new(args.to_string()).ok()?);
+    let mut r = CmdReply { ok: false, json: String::new() };
+    let handled = catch_unwind(AssertUnwindSafe(|| unsafe {
+        cb(user as *mut c_void, c_ctx.as_ptr(), win, c_cmd.as_ptr(), c_args.as_ptr(), &mut r as *mut CmdReply as *mut c_void)
+    })).unwrap_or(0);
+    if handled == 0 { return None; }
+    Some(if r.ok { Ok(serde_json::from_str(&r.json).unwrap_or(serde_json::Value::Null)) } else { Err(r.json) })
+}
+
+pub(crate) fn host_route(ctx: &str, win: u64, method: &str, path: &str, body: &[u8]) -> Option<HttpResp> {
+    let (cb, user) = ROUTE_HANDLER.lock().ok().and_then(|g| *g)?;
+    let (c_ctx, c_m, c_p) = (CString::new(ctx).ok()?, CString::new(method).ok()?, CString::new(path).ok()?);
+    let mut r = HttpResp { status: 200, mime: String::new(), body: Vec::new() };
+    let handled = catch_unwind(AssertUnwindSafe(|| unsafe {
+        cb(user as *mut c_void, c_ctx.as_ptr(), win, c_m.as_ptr(), c_p.as_ptr(), body.as_ptr(), body.len(), &mut r as *mut HttpResp as *mut c_void)
+    })).unwrap_or(0);
+    if handled == 0 { None } else { Some(r) }
+}
+
+pub(crate) fn host_closed(ctx: &str, win: u64) {
+    let Some((cb, user)) = CLOSED_HANDLER.lock().ok().and_then(|g| *g) else { return };
+    if let Ok(c) = CString::new(ctx) { let _ = catch_unwind(AssertUnwindSafe(|| unsafe { cb(user as *mut c_void, c.as_ptr(), win) })); }
 }
 
 // ── Varias ventanas en el mismo proceso ───────────────────────────────────────
@@ -211,15 +282,6 @@ pub extern "C" fn spkui_set_message_callback_ex(cb: Option<MessageCbEx>, user: *
     if let Ok(mut g) = CALLBACK_EX.lock() { *g = cb.map(|f| (f, user as usize)); }
 }
 
-/// Como spkui_open; escribe en *out_id el id de la ventana en cuanto se crea (antes de bloquear). out_id puede ser NULL.
-#[no_mangle]
-pub unsafe extern "C" fn spkui_open_win(path: *const c_char, flags: u32, out_id: *mut u64) -> c_int {
-    OUT_ID.with(|o| o.set(out_id as usize));
-    let rc = spkui_open(path, flags);
-    OUT_ID.with(|o| o.set(0));
-    rc
-}
-
 /// Como spkui_run_html; escribe en *out_id el id de la ventana en cuanto se crea. out_id puede ser NULL.
 #[no_mangle]
 pub unsafe extern "C" fn spkui_run_html_win(
@@ -238,11 +300,8 @@ pub unsafe extern "C" fn spkui_run_html_win(
 #[no_mangle] pub unsafe extern "C" fn vspk_eval(js: *const c_char) -> c_int { spkui_eval(js) }
 #[no_mangle] pub extern "C" fn vspk_close() -> c_int { spkui_close() }
 #[no_mangle] pub unsafe extern "C" fn vspk_run_html(html: *const c_char, title: *const c_char, width: u32, height: u32, base_dir: *const c_char, flags: u32) -> c_int { spkui_run_html(html, title, width, height, base_dir, flags) }
-#[no_mangle] pub unsafe extern "C" fn vspk_open(path: *const c_char, flags: u32) -> c_int { spkui_open(path, flags) }
-#[no_mangle] pub unsafe extern "C" fn vspk_open_config(config_path: *const c_char) -> c_int { spkui_open_config(config_path) }
 #[no_mangle] pub extern "C" fn vspk_current_window() -> u64 { spkui_current_window() }
 #[no_mangle] pub unsafe extern "C" fn vspk_eval_to(window: u64, js: *const c_char) -> c_int { spkui_eval_to(window, js) }
 #[no_mangle] pub extern "C" fn vspk_close_window(window: u64) -> c_int { spkui_close_window(window) }
 #[no_mangle] pub extern "C" fn vspk_set_message_callback_ex(cb: Option<MessageCbEx>, user: *mut c_void) { spkui_set_message_callback_ex(cb, user) }
-#[no_mangle] pub unsafe extern "C" fn vspk_open_win(path: *const c_char, flags: u32, out_id: *mut u64) -> c_int { spkui_open_win(path, flags, out_id) }
 #[no_mangle] pub unsafe extern "C" fn vspk_run_html_win(html: *const c_char, title: *const c_char, width: u32, height: u32, base_dir: *const c_char, flags: u32, out_id: *mut u64) -> c_int { spkui_run_html_win(html, title, width, height, base_dir, flags, out_id) }

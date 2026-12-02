@@ -35,7 +35,6 @@ public final class Spkui {
         int spkui_eval(String js);
         int spkui_close();
         int spkui_run_html(String html, String title, int width, int height, String baseDir, int flags);
-        int spkui_open(String path, int flags);
     }
 
     private static Lib lib;
@@ -152,7 +151,4 @@ public final class Spkui {
     }
 
     public static int run(String html, String title, int width, int height) { return run(html, title, width, height, ".", 0); }
-
-    /** Abre un .htv / .spk / .wsk en este proceso y NO vuelve hasta que se cierra. */
-    public static int open(String path, int flags) { return lib().spkui_open(path, flags); }
 }

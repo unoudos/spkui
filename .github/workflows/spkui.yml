@@ -48,28 +48,27 @@ jobs:
       - name: Comprobar vocabulario de la capa UI (check_ui.js)
         run: node c/ui/check_ui.js
 
+      - name: Compilar el ejemplo de Rust (examples/contador.rs)
+        run: cargo build --release --example contador
+
       - name: Humo (Linux, con pantalla virtual)
         if: startsWith(matrix.os, 'ubuntu')
         continue-on-error: true
         run: |
-          echo '<html><body><h1 id=x>ok</h1></body></html>' > /tmp/t.htv
-          set +e; timeout 10 xvfb-run -a ./target/release/spkui /tmp/t.htv; c=$?
+          set +e; timeout 10 xvfb-run -a ./target/release/examples/contador; c=$?
           echo "código $c (124 = la ventana siguió viva = WebView arrancó)"; [ $c -eq 124 ]
 
       - name: Humo (macOS)
         if: startsWith(matrix.os, 'macos')
         continue-on-error: true
         run: |
-          echo '<html><body><h1 id=x>ok</h1></body></html>' > /tmp/t.htv
-          ./target/release/spkui /tmp/t.htv & p=$!; sleep 8
+          ./target/release/examples/contador & p=$!; sleep 8
           if kill -0 $p 2>/dev/null; then echo "vivo: el WebView arrancó"; kill $p; wait $p 2>/dev/null || true; exit 0; else echo "la ventana se cerró antes de 8 s"; exit 1; fi
 
       - uses: actions/upload-artifact@v7
         with:
           name: spkui-${{ matrix.name }}
           path: |
-            target/release/spkui
-            target/release/spkui.exe
             target/release/spkui.dll
             target/release/libspkui.so
             target/release/libspkui.dylib

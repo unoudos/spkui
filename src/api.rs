@@ -89,7 +89,7 @@ pub fn run_html(html: &str, o: &Options) -> Result<(), Error> {
     cfg.devtools = o.devtools;
     cfg.frameless = o.frameless;
     cfg.always_on_top = o.always_on_top;
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::launch_window(html.to_string(), cfg, None))) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::launch_window(html.to_string(), cfg))) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(e)) => Err(Error::Window(e.to_string())),
         Err(_) => {

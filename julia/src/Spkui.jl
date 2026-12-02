@@ -14,7 +14,7 @@ module Spkui
 
 using Libdl, Downloads, SHA
 
-export on_message, eval_js, run_html, open_file, close_window, version,
+export on_message, eval_js, run_html, close_window, version,
        DEVTOOLS, FRAMELESS, ALWAYS_ON_TOP, NO_DMABUF
 
 const DEVTOOLS = 1; const FRAMELESS = 2; const ALWAYS_ON_TOP = 4
@@ -127,14 +127,5 @@ function run_html(html::AbstractString; title = "spkui", width = 800, height = 6
               (Cstring, Cstring, Cuint, Cuint, Cstring, Cuint),
               html, title, width, height, base_dir, flags))
 end
-
-"""
-    open_file(path; flags=0)
-
-Abre un `.htv` / `.spk` / `.wsk` en este proceso (sin spkui.exe) y NO vuelve hasta que se cierra.
-Si el archivo trae código Spork hace falta spork.exe en el PATH o `SPORK_EXE=ruta`.
-"""
-open_file(path::AbstractString; flags = 0) =
-    Int(ccall(_sym(:spkui_open), Cint, (Cstring, Cuint), abspath(path), flags))
 
 end # module

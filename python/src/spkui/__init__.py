@@ -29,7 +29,7 @@ def _find():
 
 try:
     _lib = ctypes.CDLL(_find()); _err = None
-except FileNotFoundError as e:   # sin librería: solo funciona spkui.ui (que usa spkui.exe)
+except FileNotFoundError as e:   # sin librería no se pueden abrir ventanas (se avisa al llamar a run)
     _lib = None; _err = e
 if _lib:
     _CB = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_void_p)
@@ -38,7 +38,6 @@ if _lib:
     _lib.spkui_eval.argtypes = [ctypes.c_char_p]
     _lib.spkui_run_html.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32,
                                    ctypes.c_char_p, ctypes.c_uint32]
-    _lib.spkui_open.argtypes = [ctypes.c_char_p, ctypes.c_uint32]
 _keep = []   # el callback tiene que seguir vivo mientras la librería lo pueda llamar
 
 def _need():
@@ -70,9 +69,3 @@ def run(html, title="spkui", width=800, height=600, base_dir=".", flags=0):
     return _lib.spkui_run_html(html.encode("utf-8"), title.encode("utf-8"), width, height,
                               base_dir.encode("utf-8"), flags)
 
-
-def open(path, flags=0):
-    """Abre un .htv / .spk / .wsk en este proceso (sin spkui.exe) y NO vuelve hasta que se cierra.
-    Si el archivo trae código Spork hace falta spork.exe en el PATH o SPORK_EXE=ruta."""
-    _need()
-    return _lib.spkui_open(os.fspath(path).encode("utf-8"), flags)

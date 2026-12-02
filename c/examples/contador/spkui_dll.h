@@ -36,8 +36,6 @@ int  spkui_eval(const char *js);       /* ejecuta JS en la página; no espera re
 int  spkui_close(void);                /* pide cerrar; hace volver a spkui_run_html */
 int  spkui_run_html(const char *html, const char *title, unsigned int width, unsigned int height,
                    const char *base_dir /* NULL = "." */, unsigned int flags);
-int  spkui_open(const char *path, unsigned int flags);  /* .htv/.spk/.wsk en este proceso; bloquea */
-int  spkui_open_config(const char *config_json);       /* como `spkui --config x.json`; bloquea */
 
 #ifdef __cplusplus
 }

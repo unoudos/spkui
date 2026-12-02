@@ -70,8 +70,6 @@ mut:
 	f_eval     fn (&char) int                           = unsafe { nil }
 	f_close    fn () int                                = unsafe { nil }
 	f_run      fn (&char, &char, u32, u32, &char, u32) int = unsafe { nil }
-	f_open     fn (&char, u32) int                      = unsafe { nil }
-	f_open_cfg fn (&char) int                           = unsafe { nil }
 }
 
 fn lib_name() string {
@@ -174,8 +172,6 @@ pub fn load(path string) !&Lib {
 		l.f_eval = dl.sym_opt(h, 'spkui_eval')!
 		l.f_close = dl.sym_opt(h, 'spkui_close')!
 		l.f_run = dl.sym_opt(h, 'spkui_run_html')!
-		l.f_open = dl.sym_opt(h, 'spkui_open')!
-		l.f_open_cfg = dl.sym_opt(h, 'spkui_open_config')!
 	}
 	return l
 }
@@ -215,16 +211,6 @@ pub fn (l &Lib) close() int {
 pub fn (l &Lib) run(html string, o Options) !int {
 	r := l.f_run(html.str, o.title.str, o.width, o.height, o.base_dir.str, o.flags)
 	return r
-}
-
-// open abre un .htv/.spk/.wsk en este proceso; bloquea.
-pub fn (l &Lib) open(path string, flags u32) int {
-	return l.f_open(path.str, flags)
-}
-
-// open_config es como `spkui --config x.json`; bloquea.
-pub fn (l &Lib) open_config(config_json string) int {
-	return l.f_open_cfg(config_json.str)
 }
 
 // unload descarga la librería.

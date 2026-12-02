@@ -26,7 +26,6 @@ public static class Spkui
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int spkui_run_html([MarshalAs(UnmanagedType.LPUTF8Str)] string html, [MarshalAs(UnmanagedType.LPUTF8Str)] string title,
         uint width, uint height, [MarshalAs(UnmanagedType.LPUTF8Str)] string baseDir, uint flags);
-    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] private static extern int spkui_open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint flags);
 
     private static MessageCb? keep;   // el callback tiene que seguir vivo mientras la librería lo pueda llamar
 
@@ -114,9 +113,6 @@ public static class Spkui
     /// <summary>Abre la ventana y NO vuelve hasta que se cierra.</summary>
     public static int Run(string html, string title = "spkui", uint width = 800, uint height = 600, string baseDir = ".", uint flags = 0)
         => Sta(() => spkui_run_html(html, title, width, height, baseDir, flags));
-
-    /// <summary>Abre un .htv / .spk / .wsk en este proceso y NO vuelve hasta que se cierra.</summary>
-    public static int Open(string path, uint flags = 0) => Sta(() => spkui_open(path, flags));
 
     // En Windows la ventana necesita un hilo STA (OleInitialize); el hilo principal de .NET suele ser MTA.
     private static int Sta(Func<int> f)

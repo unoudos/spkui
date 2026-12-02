@@ -9,7 +9,7 @@ que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga d
 
 - La página llama al programa con `spkui_emit(nombre, datos)`; el programa responde con `eval` (ejecuta JS en la página, seguro desde cualquier hilo).
 - `fetch` en la página **no tiene restricciones CORS**: puede leer cualquier API directamente.
-- Mismas 6 funciones en todos los lenguajes: `run_html`, `open`, `eval`, `close`, `set_message_callback`, `version`.
+- Mismas 5 funciones en todos los lenguajes: `run_html`, `eval`, `close`, `set_message_callback`, `version`.
 
 ## Instalación por lenguaje
 La librería nativa (`spkui.dll` / `libspkui.so` / `libspkui.dylib`) se publica en cada release de GitHub con su `SHA256SUMS`.
@@ -33,11 +33,21 @@ Los paquetes la **descargan solos la primera vez** (se verifica el SHA256 y qued
 ## API de la DLL
 ```c
 int spkui_run_html(const char* html, const char* title, uint32_t w, uint32_t h, const char* base_dir, uint32_t flags); // bloquea hasta cerrar
-int spkui_open(const char* ruta, uint32_t flags);          // .htv / .spk / .wsk (los .spk necesitan spork.exe)
 int spkui_eval(const char* js);                            // JS en la página, desde cualquier hilo
 int spkui_close(void);
 void spkui_set_message_callback(void (*cb)(const char* nombre, const char* datos, void* user), void* user);
 const char* spkui_version(void);
+
+// Para anfitriones (spork.exe): la DLL es solo ventana + transporte; lo demás lo pone quien la carga.
+int  spkui_run_window(const char* html, const char* config_json);   // title,width,height,…,dir,icon,ctx,bridge_port; bloquea
+void spkui_set_command_handler(CommandCb cb, void* user);   // comandos de __spkui.invoke que el núcleo no conoce (sqlOpen, serialList…)
+void spkui_set_route_handler(RouteCb cb, void* user);       // rutas HTTP del servidor local (compilador en el WebView, páginas generadas)
+void spkui_set_closed_handler(ClosedCb cb, void* user);     // ventana cerrada: liberar estado
+void spkui_reply(void* reply, int ok, const char* json_o_error);
+void spkui_reply_http(void* reply, int status, const char* mime, const uint8_t* body, size_t len);
+```
+Abrir `.htv` / `.htx` / `.spk` / `.wsk` ya no lo hace spkui: lo hace `spork archivo` (spork.exe carga esta librería).
+```c
 ```
 `flags`: `1` devtools · `2` sin bordes · `4` siempre encima · `8` (Linux) `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 

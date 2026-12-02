@@ -10,29 +10,47 @@
 //
 // Compilador: bun sporkc.js (bun en PATH + sporkc.js junto a spkui o en SPORKC=ruta)
 //
-// Uso:
-//   spkui archivo.htv          → ventana nativa (Spork GUI)
-//   spkui archivo.spk          → ventana nativa (Spork GUI, si tiene import "gui")
-//   spkui --config win.json    → ventana desde configuración JSON
+// Uso: es una librería (spkui.dll / libspkui.so / libspkui.dylib + crate rlib); no hay spkui.exe.
+//   spkui_open(ruta) abre .htv / .spk / .wsk · spkui_run_html(html…) abre HTML propio · spkui_open_config(json) abre con configuración.
+//   Quien lanza las apps por doble clic es spork.exe, que carga esta librería.
 
-mod htv;
 mod nativemenu;
-mod htx_pty;
-mod webcompile;   // compilador Spork dentro del WebView (sin spork.exe/Bun)
-use htx_pty::launch_htx_pty;
 mod spkui_api;
-mod sql;
 mod proc;
-mod ble;
-mod serial;
 mod spkui_ipc;
-mod wifi;
-mod ping;
-mod launcher;
 pub mod ffi;
 pub mod api;
 pub use api::{close, eval, on_message, run_html, Error, Options};
 mod fetchproxy;
+
+/// Construye la configuración de ventana a partir de un JSON ({title,width,height,min_width,min_height,x,y,fullscreen,frameless,
+/// always_on_top,transparent,devtools,on_close,dir,icon,ctx,bridge_port}). Las rutas relativas de `icon` cuelgan de `dir`.
+pub(crate) fn config_from_json(v: &Value) -> WinConfig {
+    let mut cfg = WinConfig::default();
+    if let Some(t) = v["title"].as_str()          { cfg.title         = t.into(); }
+    if let Some(w) = v["width"].as_u64()          { cfg.width         = w as u32; }
+    if let Some(h) = v["height"].as_u64()         { cfg.height        = h as u32; }
+    if let Some(w) = v["min_width"].as_u64()      { cfg.min_width     = w as u32; }
+    if let Some(h) = v["min_height"].as_u64()     { cfg.min_height    = h as u32; }
+    if let Some(x) = v["x"].as_i64()              { cfg.x             = Some(x as i32); }
+    if let Some(y) = v["y"].as_i64()              { cfg.y             = Some(y as i32); }
+    if let Some(b) = v["fullscreen"].as_bool()    { cfg.fullscreen    = b; }
+    if let Some(b) = v["frameless"].as_bool()     { cfg.frameless     = b; }
+    if let Some(b) = v["always_on_top"].as_bool() { cfg.always_on_top = b; }
+    if let Some(b) = v["transparent"].as_bool()   { cfg.transparent   = b; }
+    if let Some(b) = v["devtools"].as_bool()      { cfg.devtools      = b; }
+    if let Some(s) = v["on_close"].as_str()       { cfg.on_close      = s.into(); }
+    if let Some(s) = v["dir"].as_str()            { cfg.spk_dir       = s.into(); }
+    if let Some(s) = v["ctx"].as_str()            { cfg.host_ctx      = s.into(); }
+    if let Some(p) = v["bridge_port"].as_u64()    { cfg.bridge_port   = Some(p as u16); }
+    if let Some(s) = v["icon"].as_str()           { cfg.icon_path     = Some(cfg.spk_dir.join(s)); }
+    cfg
+}
+
+/// Abre una ventana con ese HTML y la configuración JSON; bloquea hasta que se cierra.
+pub(crate) fn run_window(html: String, v: &Value) -> Result<(), String> {
+    launch_window(html, config_from_json(v)).map_err(|e| e.to_string())
+}
 
 
 use tao::{
@@ -149,6 +167,8 @@ struct WinConfig {
     on_close:      String,
     spk_dir:       std::path::PathBuf,  // directorio del .htv/.spk — para servir assets
     icon_path:     Option<std::path::PathBuf>, // icono de ventana
+    host_ctx:      String,              // identificador que el anfitrión (spork.exe…) recibe en sus callbacks de comandos y rutas
+    bridge_port:   Option<u16>,         // puerto local al que se reenvían /cb/* y /events (backend del anfitrión)
 }
 
 impl Default for WinConfig {
@@ -169,285 +189,17 @@ impl Default for WinConfig {
             on_close:      String::new(),
             spk_dir:       std::path::PathBuf::from("."),
             icon_path:     None,
+            host_ctx:      String::new(),
+            bridge_port:   None,
         }
     }
 }
 
 // ── Encontrar spork.exe ──────────────────────────────────────────────────────
 
-/// Busca spork.exe en:
-///   1. Junto al ejecutable spkui
-///   2. En PATH
-fn find_spork() -> Result<std::path::PathBuf, String> {
-    let exe_name = if cfg!(windows) { "spork.exe" } else { "spork" };
-    // Desde la DLL el "ejecutable" es python/php/bun: SPORK_EXE permite indicar spork.exe explícitamente
-    if let Some(p) = std::env::var_os("SPORK_EXE") {
-        let p = std::path::PathBuf::from(p);
-        if p.exists() { return Ok(p); }
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let p = dir.join(exe_name);
-            if p.exists() { return Ok(p); }
-        }
-    }
-    let path_var = std::env::var("PATH").unwrap_or_default();
-    for dir in path_var.split(if cfg!(windows) { ';' } else { ':' }) {
-        let p = std::path::Path::new(dir).join(exe_name);
-        if p.exists() { return Ok(p); }
-    }
-    Err(format!("{exe_name} no encontrado junto a spkui ni en PATH"))
-}
-
-fn which(name: &str) -> Result<std::path::PathBuf, ()> {
-    let path_var = std::env::var("PATH").unwrap_or_default();
-    for dir in path_var.split(if cfg!(windows) { ';' } else { ':' }) {
-        let p = std::path::Path::new(dir).join(name);
-        if p.exists() { return Ok(p); }
-    }
-    Err(())
-}
-
 // ── Compilar .htv/.spk → HTML via spork.exe ───────────────────────────────────
 
-fn compile_to_html(spk_file: &std::path::Path) -> Result<(String, WinConfig), String> {
-    let spk_file_abs = std::fs::canonicalize(spk_file)
-        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(spk_file));
-    let spk_dir = spk_file_abs.parent()
-        .unwrap_or(std::path::Path::new("."))
-        .to_path_buf();
-    let spk_file = spk_file_abs.as_path();
-
-    // Si el archivo ya es HTML puro, servirlo directamente sin compilar
-    let raw_src = std::fs::read_to_string(spk_file)
-        .map_err(|e| format!("Error leyendo archivo: {e}"))?;
-    let trimmed = raw_src.trim_start();
-
-    // Detectar HTML puro también después del frontmatter del .htv
-    // El frontmatter son líneas "clave: valor" o comentarios "#".
-    // Ignorar líneas vacías — pueden separar el frontmatter del HTML.
-    let is_html_after_frontmatter = raw_src.lines()
-        .filter(|l| {
-            let l = l.trim();
-            !l.is_empty() && !l.starts_with('#')  // saltar vacías y comentarios
-        })
-        .find(|l| {
-            let l = l.trim();
-            // Si la línea no tiene ':' o empieza con '<', es el primer contenido real
-            // Una línea "key: value" tiene ':' y no empieza con '<' → es frontmatter
-            // Excepción: una URL como http://... tiene ':' pero empieza con '<' no aplica
-            !l.contains(':') || l.starts_with('<') || l.starts_with("<!DOCTYPE") || l.starts_with("<!doctype")
-        })
-        .map(|l| {
-            let l = l.trim();
-            l.starts_with("<!DOCTYPE") || l.starts_with("<!doctype") || l.starts_with("<html") || l.starts_with("<!")
-        })
-        .unwrap_or(false);
-
-    if trimmed.starts_with("<!DOCTYPE") || trimmed.starts_with("<html") || trimmed.starts_with("<!doctype") || is_html_after_frontmatter {
-        let title = spk_file.file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("spkui")
-            .to_string();
-        // Leer config de ventana del frontmatter si es .htv
-        let cfg = if spk_file.extension().map(|e| e == "htv").unwrap_or(false) {
-            let htv_cfg = htv::parse_htv_config(&raw_src);
-            WinConfig {
-                title:         if htv_cfg.title != "spkui" { htv_cfg.title } else { title.clone() },
-                width:         htv_cfg.width,
-                height:        htv_cfg.height,
-                min_width:     htv_cfg.min_width,
-                min_height:    htv_cfg.min_height,
-                x:             htv_cfg.x,
-                y:             htv_cfg.y,
-                fullscreen:    htv_cfg.fullscreen,
-                frameless:     htv_cfg.frameless,
-                always_on_top: htv_cfg.always_on_top,
-                transparent:   htv_cfg.transparent,
-                devtools:      htv_cfg.devtools,
-                on_close:      htv_cfg.on_close,
-                icon_path: htv_cfg.icon.as_deref()
-                    .map(|p| spk_dir.join(p))
-                    .or_else(|| find_icon(&spk_dir, &title)),
-                spk_dir,
-            }
-        } else {
-            let (w, h) = parse_html_window_size(&raw_src);
-            WinConfig {
-                title,
-                width:  if w > 0 { w } else { 1024 },
-                height: if h > 0 { h } else { 768 },
-                spk_dir,
-                icon_path: None,
-                ..Default::default()
-            }
-        };
-        // Stripear el frontmatter — devolver solo el HTML puro
-        let html = if is_html_after_frontmatter {
-            let mut past_frontmatter = false;
-            raw_src.lines()
-                .filter(|l| {
-                    if past_frontmatter { return true; }
-                    let t = l.trim();
-                    if t.starts_with("<!DOCTYPE") || t.starts_with("<!doctype") || t.starts_with("<html") {
-                        past_frontmatter = true;
-                        return true;
-                    }
-                    false
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            raw_src.clone()
-        };
-        return Ok((html, cfg));
-    }
-
-    // Compilar DENTRO del WebView (como spkui Android): sin spork.exe ni Bun. Con backend Bun, o con SPKUI_NO_WEBVIEW_COMPILE, sigue el camino de siempre.
-    if webcompile::applicable(spk_file, &raw_src) && !needs_bun_backend_recursive(&raw_src, &spk_dir, 0) {
-        let entry = spk_file.file_name().and_then(|n| n.to_str()).unwrap_or("app.htx").to_string();
-        let stem  = spk_file.file_stem().and_then(|s| s.to_str()).unwrap_or("spkui").to_string();
-        let cfg = if spk_file.extension().map(|e| e == "htv").unwrap_or(false) {
-            let c = htv::parse_htv_config(&raw_src);
-            WinConfig {
-                title: c.title, width: c.width, height: c.height, min_width: c.min_width, min_height: c.min_height,
-                x: c.x, y: c.y, fullscreen: c.fullscreen, frameless: c.frameless, always_on_top: c.always_on_top,
-                transparent: c.transparent, devtools: c.devtools, on_close: c.on_close,
-                icon_path: c.icon.as_deref().map(|p| spk_dir.join(p)).or_else(|| find_icon(&spk_dir, &stem)),
-                spk_dir,
-            }
-        } else {
-            let (w, h) = parse_html_window_size(&raw_src);   // `# @windowW 800` del fuente
-            let icon_path = find_icon(&spk_dir, &stem);
-            WinConfig { title: stem, width: if w > 0 { w } else { 1024 }, height: if h > 0 { h } else { 768 }, spk_dir, icon_path, ..Default::default() }
-        };
-        return Ok((webcompile::bootstrap_for(&entry), cfg));
-    }
-
-    // SPKUI_DIR: directorio de spkui.exe
-    let spkui_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_default();
-
-    let spork = find_spork()
-        .map_err(|e| format!("Compilador no disponible: {e}"))?;
-
-    let mut spork_cmd = std::process::Command::new(&spork);
-    spork_cmd
-        .arg("--print-html")
-        .arg(spk_file.to_str().unwrap_or(""))
-        .env("SPKUI_DIR", &spkui_dir)
-        .current_dir(&spk_dir);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        spork_cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: sin parpadeo de consola al compilar
-    }
-    let output = spork_cmd
-        .output()
-        .map_err(|e| format!("Error ejecutando spork --print-html: {e}"))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("Error compilando:\n{stderr}"));
-    }
-
-    let html = String::from_utf8_lossy(&output.stdout).to_string();
-    if html.trim().is_empty() {
-        return Err("El compilador no generó HTML".into());
-    }
-
-    // Leer configuración de ventana del frontmatter .htv si existe
-    let cfg = if spk_file.extension().map(|e| e == "htv").unwrap_or(false) {
-        let src = std::fs::read_to_string(spk_file).unwrap_or_default();
-        let htv_cfg = htv::parse_htv_config(&src);
-        WinConfig {
-            title:         htv_cfg.title,
-            width:         htv_cfg.width,
-            height:        htv_cfg.height,
-            min_width:     htv_cfg.min_width,
-            min_height:    htv_cfg.min_height,
-            x:             htv_cfg.x,
-            y:             htv_cfg.y,
-            fullscreen:    htv_cfg.fullscreen,
-            frameless:     htv_cfg.frameless,
-            always_on_top: htv_cfg.always_on_top,
-            transparent:   htv_cfg.transparent,
-            devtools:      htv_cfg.devtools,
-            on_close:      htv_cfg.on_close,
-            icon_path: htv_cfg.icon.as_deref()
-                .map(|p| spk_dir.join(p))
-                .or_else(|| {
-                    // Buscar por stem del archivo (demo.htv → "demo"), no por el title
-                    // que puede tener espacios o ser distinto del nombre del archivo
-                    find_icon(&spk_dir, spk_file.file_stem().and_then(|s| s.to_str()).unwrap_or(""))
-                }),
-            spk_dir,
-        }
-    } else {
-        // .spk — leer título y tamaño de los metadatos del HTML generado
-        let title = spk_file.file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("spkui")
-            .to_string();
-        let (w, h) = parse_html_window_size(&html);
-        let icon_path = find_icon(&spk_dir, &title);
-        WinConfig {
-            title,
-            width:  if w > 0 { w } else { 1024 },
-            height: if h > 0 { h } else { 768 },
-            spk_dir,
-            icon_path,
-            ..Default::default()
-        }
-    };
-
-    Ok((html, cfg))
-}
-
 // Leer # @windowW / # @windowH del HTML generado (están en comentarios o meta)
-fn parse_html_window_size(html: &str) -> (u32, u32) {
-    let (mut w, mut h) = (0u32, 0u32);
-    for line in html.lines() {
-        if line.contains("windowW") {
-            if let Some(v) = extract_meta_value(line, "windowW") { w = v; }
-        }
-        if line.contains("windowH") {
-            if let Some(v) = extract_meta_value(line, "windowH") { h = v; }
-        }
-    }
-    (w, h)
-}
-
-fn extract_meta_value(line: &str, key: &str) -> Option<u32> {
-    let idx = line.find(key)?;
-    let rest = &line[idx + key.len()..];
-    let digits: String = rest.chars()
-        .skip_while(|c| !c.is_ascii_digit())
-        .take_while(|c| c.is_ascii_digit())
-        .collect();
-    digits.parse().ok()
-}
-
-/// Extrae el puerto del servidor spkui_bridge embebido en el HTML generado.
-/// Busca la primera ocurrencia de "localhost:<PUERTO>" en el HTML
-/// (el EventSource de SSE usa http://localhost:PORT/events).
-fn parse_bridge_port(html: &str) -> Option<u16> {
-    for line in html.lines() {
-        if let Some(idx) = line.find("localhost:") {
-            let rest = &line[idx + "localhost:".len()..];
-            let digits: String = rest.chars()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
-            if let Ok(p) = digits.parse::<u16>() {
-                if p > 1024 { return Some(p); }
-            }
-        }
-    }
-    None
-}
-
 // ── Servidor local de assets ──────────────────────────────────────────────────
 //
 // Sirve archivos del directorio del .htv/.spk sin CORS.
@@ -470,7 +222,9 @@ fn bind_estable(spk_dir: &std::path::Path) -> std::net::TcpListener {
 }
 
 fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_port: Option<u16>,
-                      icon_path: Option<std::path::PathBuf>, fetch_token: String) -> u16 {
+                      icon_path: Option<std::path::PathBuf>, fetch_token: String, host_ctx: String,
+                      win_id: Arc<std::sync::atomic::AtomicU64>,
+                      ipc: Arc<std::sync::OnceLock<spkui_api::IpcServerConfig>>) -> u16 {
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
@@ -484,6 +238,9 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
             let html      = html.clone();
             let icon_path = icon_path.clone();
             let fetch_token = fetch_token.clone();
+            let host_ctx = host_ctx.clone();
+            let win_id = win_id.clone();
+            let ipc = ipc.clone();
 
             std::thread::spawn(move || {
                 let mut buf = [0u8; 8192];
@@ -497,6 +254,15 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     .to_string();
 
                 let path = full_path.split('?').next().unwrap_or("/");
+
+                // POST /invoke → comandos nativos (__spkui.invoke). Mismo origen que la página, exige el token de la ventana.
+                if path == "/invoke" {
+                    match ipc.get() {
+                        Some(cfg) => { if let Ok(s) = stream.try_clone() { spkui_api::handle_invoke(s, &buf[..n], cfg); } }
+                        None => { let _ = stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"); }
+                    }
+                    return;
+                }
 
                 // GET /cb/* → proxy al servidor spkui_bridge del proceso Spork
                 if let Some(bp) = bridge_port {
@@ -543,11 +309,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                         }
                         return;
                     }
-                }
-
-                // /__sporkc.core.js, /__ts-strip.js, /__fs/…, /__compiled → compilador en el WebView (webcompile.rs)
-                if path.starts_with("/__") && path != "/__spkui_fetch" {
-                    if webcompile::handle(&mut stream, &buf[..n], &full_path, &spk_dir) { return; }
                 }
 
                 // /__spkui_fetch → fetch() de la página sin CORS (método, cabeceras y cuerpo; ver fetchproxy.rs)
@@ -620,9 +381,25 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     return;
                 }
 
+                // Rutas del anfitrión (spork.exe…): cualquier petición que el núcleo no atiende se ofrece primero a su
+                // manejador (spkui_set_route_handler). Incluye «/», para que pueda servir una página generada después de abrir.
+                if ffi::has_route_handler() {
+                    let method = req.split_whitespace().next().unwrap_or("GET").to_string();
+                    let body = if method == "POST" || method == "PUT" { read_request_body(&mut stream, &buf[..n]) } else { Vec::new() };
+                    if let Some(r) = ffi::host_route(&host_ctx, win_id.load(std::sync::atomic::Ordering::SeqCst), &method, &full_path, &body) {
+                        let reason = status_reason(r.status);
+                        let header = format!(
+                            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\n\r\n",
+                            r.status, reason, r.mime, r.body.len());
+                        let _ = stream.write_all(header.as_bytes());
+                        let _ = stream.write_all(&r.body);
+                        return;
+                    }
+                }
+
                 // GET / → HTML principal (reescribir spk://proxy/ → /proxy?url=)
                 if path == "/" || path.is_empty() {
-                    let html_owned = webcompile::compiled_html().unwrap_or_else(|| String::from_utf8_lossy(&html).into_owned());
+                    let html_owned = String::from_utf8_lossy(&html).into_owned();
                     let html_patched = html_owned.replace("spk://proxy/", "/proxy?url=");
                     let bytes = html_patched.as_bytes();
                     let header = format!(
@@ -635,15 +412,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     return;
                 }
 
-                // assets generados por el compilador del WebView (assets/…)
-                if let Some((bytes, mime)) = webcompile::asset(path) {
-                    let header = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\n\r\n",
-                        mime, bytes.len());
-                    let _ = stream.write_all(header.as_bytes());
-                    let _ = stream.write_all(&bytes);
-                    return;
-                }
 
                 // GET /archivo.png etc → servir desde spk_dir (con fallback a icon_path para favicon)
                 let rel = path.trim_start_matches('/');
@@ -699,6 +467,24 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
     });
 
     port
+}
+
+/// Lee el cuerpo de una petición HTTP (Content-Length) a partir de lo que ya se leyó del socket. Tope: 512 MB.
+pub(crate) fn read_request_body(stream: &mut std::net::TcpStream, head: &[u8]) -> Vec<u8> {
+    use std::io::Read;
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
+    let Some(hend) = head.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4) else { return Vec::new() };
+    let hdr = String::from_utf8_lossy(&head[..hend]).to_ascii_lowercase();
+    let len: usize = hdr.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    let len = len.min(512 * 1024 * 1024);
+    let mut body: Vec<u8> = head[hend..].iter().copied().take_while(|_| true).collect();
+    // `head` es el buffer entero de 8192 bytes: los bytes sin escribir son ceros, hay que cortar donde acaba la petición
+    if body.len() > len { body.truncate(len); }
+    let mut tmp = [0u8; 65536];
+    while body.len() < len {
+        match stream.read(&mut tmp) { Ok(0) | Err(_) => break, Ok(n) => body.extend_from_slice(&tmp[..n]) }
+    }
+    body
 }
 
 fn urlenc_decode(s: &str) -> String {
@@ -776,7 +562,7 @@ fn mime_for_ext(ext: &str) -> &'static str {
 
 // ── Script de inicialización — API nativa spkui ────────────────────────────────
 
-fn make_init_script(ipc_port: u16, ws_port: u16) -> String {
+fn make_init_script(ipc_port: u16, ws_port: u16, token: &str) -> String {
     let dialogs_js = include_str!("dialogs.js");
     let compat_js = include_str!("compat.js");
     format!(r#"
@@ -785,6 +571,7 @@ fn make_init_script(ipc_port: u16, ws_port: u16) -> String {
 // ── Puerto del servidor HTTP IPC ─────────────────────────────────────────────
 window.__spkui_ipc_port = {ipc_port};
 window.__spkui_ws_port  = {ws_port};
+window.__spkui_token    = "{token}";
 
 // ── Dialogs — diferido hasta que el DOM esté listo ───────────────────────────
 (function() {{
@@ -802,7 +589,7 @@ window.__spkui_ws_port  = {ws_port};
 //
 // __spkui.invoke(cmd, args?) → Promise<result>
 //
-//   IPC bidireccional real: POST http://127.0.0.1:<puerto>/invoke
+//   IPC bidireccional real: POST /invoke (mismo origen, cabecera X-Spkui-Token)
 //   La respuesta llega directamente en el await — sin postMessage de vuelta,
 //   sin eval_tx, sin event loop intermedio.
 //
@@ -815,10 +602,10 @@ window.__spkui = {{
     // ── Núcleo IPC — fetch() real al servidor HTTP local ─────────────────────
     invoke: function(cmd, args) {{
         return fetch(
-            'http://127.0.0.1:' + window.__spkui_ipc_port + '/invoke',
+            '/invoke',
             {{
                 method:  'POST',
-                headers: {{ 'Content-Type': 'application/json' }},
+                headers: {{ 'Content-Type': 'application/json', 'X-Spkui-Token': window.__spkui_token }},
                 body:    JSON.stringify(Object.assign({{ cmd: cmd }}, args || {{}}))
             }}
         ).then(function(r) {{
@@ -932,7 +719,7 @@ window.addEventListener('message', function(e) {{
                 _pending.push({{ resolve: resolve, reject: reject }});
                 return;
             }}
-            _ws = new WebSocket('ws://127.0.0.1:' + window.__spkui_ws_port);
+            _ws = new WebSocket('ws://127.0.0.1:' + window.__spkui_ws_port + '/?t=' + window.__spkui_token);
             _pending.push({{ resolve: resolve, reject: reject }});
             _ws.onopen  = function() {{
                 _pending.forEach(function(p) {{ p.resolve(_ws); }});
@@ -966,7 +753,7 @@ document.addEventListener('keydown', function(e) {{
         window.ipc.postMessage(JSON.stringify({{ cmd: 'openDevtools' }}));
     }}
 }});
-"#, ipc_port = ipc_port, ws_port = ws_port, dialogs_js = dialogs_js, compat_js = compat_js)
+"#, ipc_port = ipc_port, ws_port = ws_port, token = token, dialogs_js = dialogs_js, compat_js = compat_js)
 }
 
 // ── Lanzar ventana ────────────────────────────────────────────────────────────
@@ -979,10 +766,10 @@ fn load_icon(path: &std::path::Path) -> Option<tao::window::Icon> {
     icon_from_bytes(&bytes)
 }
 
-/// Icono ⚡ de spkui (el mismo que lleva el .exe, lo genera build.rs): ventana del lanzador y apps sin icono propio.
+/// Icono ⚡ de spkui (icons/spkui.ico, incrustado en la librería): ventana de las apps que no traen icono propio.
 #[cfg(windows)]
 fn default_icon() -> Option<tao::window::Icon> {
-    icon_from_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/spkui.ico")))
+    icon_from_bytes(include_bytes!("../icons/spkui.ico"))
 }
 #[cfg(not(windows))]
 fn default_icon() -> Option<tao::window::Icon> { None }
@@ -1015,272 +802,20 @@ fn icon_from_bytes(bytes: &[u8]) -> Option<tao::window::Icon> {
     tao::window::Icon::from_rgba(img.into_raw(), w, h).ok()
 }
 
-fn find_icon(spk_dir: &std::path::Path, base: &str) -> Option<std::path::PathBuf> {
-    // Candidatos por nombre exacto del archivo
-    let mut candidates: Vec<std::path::PathBuf> = vec![
-        spk_dir.join(format!("{}.png", base)),
-        spk_dir.join(format!("{}.ico", base)),
-    ];
-    // Si el nombre tiene guiones (ej. "demo-gui"), probar también el prefijo
-    // antes del primer guion (ej. "demo") — cubre el caso demo-gui.htv → demo.ico
-    if let Some(prefix) = base.split('-').next() {
-        if prefix != base {
-            candidates.push(spk_dir.join(format!("{}.png", prefix)));
-            candidates.push(spk_dir.join(format!("{}.ico", prefix)));
-        }
-    }
-    // Nombres genéricos de icono en la carpeta del proyecto (no en %TEMP%: ahí puede haber iconos de otros programas)
-    let in_temp = std::fs::canonicalize(spk_dir).ok().zip(std::fs::canonicalize(std::env::temp_dir()).ok()).map(|(a, b)| a == b).unwrap_or(false);
-    if !in_temp {
-    candidates.push(spk_dir.join("icon.png"));
-    candidates.push(spk_dir.join("icon.ico"));
-    candidates.push(spk_dir.join("favicon.png"));
-    candidates.push(spk_dir.join("favicon.ico"));
-    }
-    // Fallback: spkui.ico / spkui.png junto al ejecutable
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(exe_dir) = exe.parent() {
-            candidates.push(exe_dir.join("spkui.ico"));
-            candidates.push(exe_dir.join("spkui.png"));
-        }
-    }
-    candidates.into_iter().find(|p| p.exists())
-}
-
-
-/// Detecta si el .spk usa load_server{}, server_push{} o bun{} — necesita sidecar Bun
-fn needs_bun_backend(src: &str) -> bool {
-    // load_server{} se ejecuta en el propio WebView (compilador serverless, webcompile.rs); solo necesita Bun con SPKUI_NO_WEBVIEW_COMPILE
-    let re_load   = !webcompile::enabled() && regex_match(src, r"^\s*load_server\s*\{");
-    let re_push   = regex_match(src, r"^\s*server_push");
-    let re_bun    = regex_match(src, r"^\s*bun\s*\{");
-    let re_python = regex_match(src, r"^\s*python\s*\{");
-    re_load || re_push || re_bun || re_python
-}
-
-/// Como needs_bun_backend pero recorre imports recursivamente.
-/// Detecta bun{} aunque esté en un módulo importado, no solo en el archivo raíz.
-fn needs_bun_backend_recursive(src: &str, spk_dir: &std::path::Path, depth: u32) -> bool {
-    if depth > 8 { return false; } // evitar ciclos / imports muy profundos
-
-    if needs_bun_backend(src) { return true; }
-
-    for line in src.lines() {
-        let line = line.trim();
-        if !line.starts_with("import ") { continue; }
-
-        // import "modulo" → modulo
-        let module = line
-            .trim_start_matches("import")
-            .trim()
-            .trim_matches('"')
-            .trim_matches('\'');
-
-        // Solo imports locales (sin / ni ..), no stdlib
-        if module.contains('/') || module.contains('\\') || module.contains("..") {
-            continue;
-        }
-
-        let module_path = spk_dir.join(format!("{}.spk", module));
-        if let Ok(module_src) = std::fs::read_to_string(&module_path) {
-            if needs_bun_backend_recursive(&module_src, spk_dir, depth + 1) {
-                return true;
-            }
-        }
-    }
-
-    false
-}
-
-fn regex_match(src: &str, pattern: &str) -> bool {
-    src.lines().any(|l| {
-        let l = l.trim();
-        match pattern {
-            r"^\s*load_server\s*\{" => l.starts_with("load_server") && l.contains('{'),
-            r"^\s*server_push"    => l.starts_with("server_push"),
-            r"^\s*bun\s*\{"         => l.starts_with("bun") && (l == "bun {" || l == "bun{" || l.starts_with("bun {")),
-            r"^\s*python\s*\{"      => l.starts_with("python") && (l == "python {" || l == "python{" || l.starts_with("python {") || l.starts_with("python{")),
-            _ => false,
-        }
-    })
-}
 
 
 
-/// Lanza `spork --run-ws <archivo>` como sidecar WS.
-/// Lee stderr buscando "WS_PORT=<n>"; sigue drenando para que el pipe no se bloquee.
-fn launch_ws_sidecar(
-    spork:    &std::path::Path,
-    spk_file: &std::path::Path,
-) -> Option<(u16, std::process::Child)> {
-    use std::io::{BufRead, BufReader};
-    use std::sync::mpsc;
-
-    let spkui_dir = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_default();
-
-    #[cfg(windows)]
-    let mut child = {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new(spork)
-            .arg("--run-ws")
-            .arg(spk_file)
-            .env("SPKUI_DIR", &spkui_dir)
-            .current_dir(spk_file.parent().unwrap_or(std::path::Path::new(".")))
-            .stderr(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::inherit())
-            .creation_flags(0x08000000)
-            .spawn()
-            .ok()?
-    };
-    #[cfg(not(windows))]
-    let mut child = std::process::Command::new(spork)
-        .arg("--run-ws")
-        .arg(spk_file)
-        .env("SPKUI_DIR", &spkui_dir)
-        .current_dir(spk_file.parent().unwrap_or(std::path::Path::new(".")))
-        .stderr(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::inherit())
-        .spawn()
-        .ok()?;
-
-    let stderr = child.stderr.take()?;
-    let (tx, rx) = mpsc::channel::<u16>();
-    std::thread::spawn(move || {
-        let reader = BufReader::new(stderr);
-        let mut sent = false;
-        for line in reader.lines() {
-            let Ok(line) = line else { break };
-            if !sent {
-                if let Some(rest) = line.strip_prefix("WS_PORT=") {
-                    if let Ok(p) = rest.trim().parse::<u16>() {
-                        let _ = tx.send(p);
-                        sent = true;
-                        continue;
-                    }
-                }
-                if !line.trim().is_empty() {
-                    eprintln!("[spork-ws] {}", line);
-                }
-            }
-        }
-    });
-    match rx.recv_timeout(std::time::Duration::from_secs(10)) {
-        Ok(port) if port > 0 => Some((port, child)),
-        _ => { let _ = child.kill(); None }
-    }
-}
-
-fn launch_url(url: String, title: &str, width: u32, height: u32, devtools: bool) -> wry::Result<()> {
-    let event_loop = new_event_loop();
-
-    let window = WindowBuilder::new()
-        .with_title(title)
-        .with_inner_size(LogicalSize::new(width, height))
-        .build(&event_loop)
-        .unwrap();
-
-    let _wv2_dir = std::env::var("LOCALAPPDATA")
-        .ok()
-        .map(|p| std::path::PathBuf::from(p).join("spkui").join("WebView2"));
-    // Bypass CORS y deshabilitar tracking prevention en WebView2.
-    // WebView2 lee WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS al crear el environment.
-    #[cfg(target_os = "windows")]
-    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-        "--disable-web-security --allow-running-insecure-content \
-         --disable-features=IsolateOrigins,site-per-process,msEdgeTrackingPrevention");
-    let mut web_ctx = wry::WebContext::new(_wv2_dir);
-
-    let webview = WebViewBuilder::new_with_web_context(&mut web_ctx)
-        .with_devtools(devtools)
-        .with_permission_handler(|kind| {
-            use wry::{PermissionKind, PermissionResponse};
-            match kind {
-                PermissionKind::Camera | PermissionKind::Microphone => PermissionResponse::Allow,
-                _ => PermissionResponse::Default,
-            }
-        })
-        .with_url(&url)
-        .build_any(&window)?;
-
-    event_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Wait;
-        match event {
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
-                *control_flow = ControlFlow::Exit;
-            }
-            Event::UserEvent(_) => {}
-            _ => {}
-        }
-        let _ = &webview;
-    });
-}
-
-/// Limpieza al cerrar: matar sidecar WS si existe.
-fn do_close(ws_child_kill: &Arc<Mutex<Option<std::process::Child>>>) {
-    if let Ok(mut guard) = ws_child_kill.lock() {
-        if let Some(ref mut child) = *guard {
-            let _ = child.kill();
-        }
-    }
-}
-
-/// spkui no tiene consola (windows_subsystem): un error de compilación en stderr no lo ve nadie y parece que "no abre".
-/// Se muestra en una ventana propia con el mensaje.
-fn show_error_window(msg: &str, file: &std::path::Path) -> wry::Result<()> {
-    eprintln!("[spkui] {}", msg);
-    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
-    let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("archivo");
-    let html = format!(
-        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>spkui - error</title><style>body{{font-family:system-ui,sans-serif;background:#1e1e24;color:#eee;margin:24px}}h2{{color:#ff6b6b;margin-top:0}}pre{{white-space:pre-wrap;background:#111;padding:14px;border-radius:8px;font-size:13px}}</style></head><body><h2>No se pudo abrir {}</h2><pre>{}</pre></body></html>",
-        esc(name), esc(msg)
-    );
-    let cfg = WinConfig {
-        title: "spkui - error".into(),
-        width: 820,
-        height: 520,
-        spk_dir: file.parent().map(|p| p.to_path_buf()).unwrap_or_default(),
-        icon_path: None,
-        ..Default::default()
-    };
-    launch_window(html, cfg, None)
-}
-
-fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::path::Path>) -> wry::Result<()> {
+fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     // --devtools desde línea de comandos sobrescribe el frontmatter
     if std::env::args().any(|a| a == "--devtools") { cfg.devtools = true; }
 
-    // ── Sidecar WS para load_server{}/server_push{}/bun{} ──────────────────
-    let ws_child_kill: std::sync::Arc<std::sync::Mutex<Option<std::process::Child>>>
-        = std::sync::Arc::new(std::sync::Mutex::new(None));
-    if let Some(spk) = spk_file {
-        let src = std::fs::read_to_string(spk).unwrap_or_default();
-        let spk_dir_for_bun = spk.parent().unwrap_or(std::path::Path::new("."));
-        if needs_bun_backend_recursive(&src, spk_dir_for_bun, 0) {
-            match find_spork() {
-                Ok(spork) => {
-                    match launch_ws_sidecar(&spork, spk) {
-                        Some((ws_port, child)) => {
-                            eprintln!("[spkui] Backend WS activo en puerto {}", ws_port);
-                            *ws_child_kill.lock().unwrap() = Some(child);
-                            html = html.replace("59999", &ws_port.to_string());
-                        }
-                        None => {
-                            eprintln!("[spkui] Advertencia: no se pudo arrancar el backend WS");
-                        }
-                    }
-                }
-                Err(e) => eprintln!("[spkui] Advertencia: {e}"),
-            }
-        }
-    }
-
-    let bridge_port = parse_bridge_port(&html);
+    let bridge_port = cfg.bridge_port;
+    let host_ctx = cfg.host_ctx.clone();
+    let win_id_cell = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let ipc_cell: Arc<std::sync::OnceLock<spkui_api::IpcServerConfig>> = Arc::new(std::sync::OnceLock::new());
     let html_bytes = Arc::new(html.into_bytes());
     let fetch_token = fetchproxy::new_token();
-    let port = start_asset_server(cfg.spk_dir.clone(), html_bytes, bridge_port, cfg.icon_path.clone(), fetch_token.clone());
+    let port = start_asset_server(cfg.spk_dir.clone(), html_bytes, bridge_port, cfg.icon_path.clone(), fetch_token.clone(), host_ctx.clone(), win_id_cell.clone(), ipc_cell.clone());
 
     let mut event_loop = new_event_loop();
 
@@ -1318,6 +853,8 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
     let close_tx_ipc    = close_tx.clone();
     let (eval_tx, eval_rx) = std::sync::mpsc::channel::<String>();
     ffi::set_eval(Some(eval_tx.clone()));   // spkui_eval() desde la API C
+    let win_id = ffi::spkui_current_window();
+    win_id_cell.store(win_id, std::sync::atomic::Ordering::SeqCst);
     // Menú nativo (muda): la página manda el árbol de menús por IPC y el bucle de eventos lo construye
     // (los menús de muda no son Send: tienen que crearse en el hilo del bucle).
     let (menu_tx, menu_rx) = std::sync::mpsc::channel::<Value>();
@@ -1325,7 +862,6 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
     let proxy         = event_loop.create_proxy();
     let proxy_ipc     = proxy.clone();
     let eval_tx_ipc   = eval_tx.clone();
-    let ws_child_kill = ws_child_kill.clone();
 
     let watchers: Arc<Mutex<std::collections::HashMap<u64, notify::RecommendedWatcher>>>
         = Arc::new(Mutex::new(std::collections::HashMap::new()));
@@ -1365,6 +901,7 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
     // Clientes externos (Python, Go, C) se conectan aquí en lugar del socket.
     let ws_clients   = spkui_api::new_ws_clients();
     let ws_port      = spkui_api::start_ws_server(
+        fetch_token.clone(),
         eval_tx.clone(),
         ws_clients.clone(),
         ipc_channels_emit.clone(),
@@ -1380,13 +917,14 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
         is_fullscreen:   is_fullscreen.clone(),
         devtools_enabled: cfg.devtools,
         ws_clients:      ws_clients.clone(),
-        sql:             Arc::new(sql::SqlBridge::new(sql::app_data_dir(&cfg.title))),
         proc:            Arc::new(proc::ProcBridge::new(cfg.spk_dir.clone(), eval_tx.clone())),   // proc("x.exe") nativo, sin Bun
-        serial:          Arc::new(serial::SerialBridge::new(eval_tx.clone())),   // serialList/Open/Write/Close (serial.rs)
+        token:           fetch_token.clone(),
+        host_ctx:        host_ctx.clone(),
+        win_id,
     };
-    let ipc_http_port = spkui_api::start_ipc_http_server(ipc_http_cfg);
+    let _ = ipc_cell.set(ipc_http_cfg);   // el servidor de assets ya atiende /invoke
 
-    let init_script = make_init_script(ipc_http_port, ws_port);
+    let init_script = make_init_script(port, ws_port, &fetch_token);
     // Avisa a la página de que este spkui sabe poner el menú nativo (ver nativemenu.rs)
     // SPKUI_NO_NATIVE_MENU=1 desactiva el menú nativo (la página usa su barra HTML de siempre)
     let init_script = if std::env::var("SPKUI_NO_NATIVE_MENU").is_ok() {
@@ -1530,7 +1068,6 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
 
         // ── Cierre por __spkui.close() desde JS ───────────────────────────
         if *should_close.lock().unwrap() {
-            do_close(&ws_child_kill);
             *control_flow = ControlFlow::Exit;
             return;
         }
@@ -1538,7 +1075,6 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
         // ── Señal de cierre desde close_rx (confirmClose / cancelClose) ──
         if let Ok(signal) = close_rx.try_recv() {
             if let spkui_api::CloseSignal::Confirm = signal {
-                do_close(&ws_child_kill);
                 *control_flow = ControlFlow::Exit;
                 return;
             }
@@ -1572,16 +1108,16 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
                             .args(["-c", &shell_cmd])
                             .spawn();
                     }
-                    do_close(&ws_child_kill);
                     *control_flow = ControlFlow::Exit;
                 }
                 _ => {
-                    do_close(&ws_child_kill);
                     *control_flow = ControlFlow::Exit;
                 }
             }
         }
     });
+    // El anfitrión libera lo suyo (puertos serie abiertos, bases de datos…) de esta ventana.
+    ffi::host_closed(&host_ctx, win_id);
     // Como librería la ventana debe devolver el control a quien la llamó (run() nunca vuelve).
     ffi::set_eval(None);
     Ok(())
@@ -1590,379 +1126,8 @@ fn launch_window(mut html: String, mut cfg: WinConfig, spk_file: Option<&std::pa
 // ── HTX terminal web ──────────────────────────────────────────────────────────
 
 
-fn extract_script_body(html: &str) -> Option<String> {
-    // Buscar el último <script> sin atributo src y extraer su contenido.
-    let lower = html.to_lowercase();
-    let mut last_start = None;
-    let mut search_from = 0usize;
-    while let Some(pos) = lower[search_from..].find("<script") {
-        let abs_pos = search_from + pos;
-        let after = lower[abs_pos + 7..].trim_start_matches(|c: char| c == ' ' || c == '\t');
-        if after.starts_with('>') || after.starts_with('\n') || after.starts_with('\r') {
-            last_start = Some(abs_pos);
-        }
-        search_from = abs_pos + 7;
-    }
-    let tag_pos    = last_start?;
-    let body_start = html[tag_pos..].find('>')? + tag_pos + 1;
-    let body_end   = html[body_start..].find("</script>")? + body_start;
-    let js = html[body_start..body_end].trim();
-    if js.is_empty() { return None; }
-
-    // Eliminar __input de sporkc (busca getElementById('app') que no existe en xterm).
-    // Nuestro polyfill window.__input lo reemplaza con xterm.
-    let js = strip_fn_def(js, "__input");
-    // Eliminar __render (no-op en consola, puede fallar si accede al DOM)
-    let js = strip_fn_def(&js, "__render");
-
-    Some(js.trim().to_string())
-}
-
-/// Elimina la definición top-level `function <name>(...) { ... }` del JS.
-fn strip_fn_def(js: &str, name: &str) -> String {
-    let marker = format!("function {}(", name);
-    let Some(start) = js.find(&marker) else { return js.to_string(); };
-    let real_start = js[..start].rfind(|c: char| !c.is_whitespace())
-        .map(|p| p + 1)
-        .unwrap_or(start);
-    let Some(brace_rel) = js[start..].find('{') else { return js.to_string(); };
-    let brace_pos = start + brace_rel;
-    let mut depth = 0usize;
-    let mut end = brace_pos;
-    for (i, ch) in js[brace_pos..].char_indices() {
-        match ch {
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 { end = brace_pos + i + 1; break; }
-            }
-            _ => {}
-        }
-    }
-    format!("{}{}", &js[..real_start], &js[end..])
-}
 
 
-
-
-// ── main ──────────────────────────────────────────────────────────────────────
-
-pub fn cli_main() -> wry::Result<()> {
-    #[cfg(windows)]
-    unsafe {
-        // Adjuntar a la consola del padre si existe (ej. PowerShell).
-        // Sin AllocConsole: si no hay padre con consola no se crea ventana cmd.
-        winapi::um::wincon::AttachConsole(winapi::um::wincon::ATTACH_PARENT_PROCESS);
-    }
-
-    // Deshabilitar Tracking Prevention de Edge/WebView2 — bloquea fetch() y storage
-    // en 127.0.0.1, lo que impide que librerías WASM como OpenCV carguen correctamente.
-    // NOTA: En WebView2 Runtime ≥150, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS es ignorado
-    // en hosts elevados. wry 0.57+ lo pasa via ICoreWebView2EnvironmentOptions internamente.
-    // No añadir --remote-debugging-port aquí; open_devtools() funciona solo con el feature "devtools".
-    std::env::set_var(
-        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-        "--disable-features=msTrackingPrevention",
-    );
-
-    let args: Vec<String> = std::env::args().collect();
-    // Limpiar el primer argumento: quitar comillas y prefijo \?\ de Windows
-    let arg1_owned = args.get(1)
-        .map(|s| {
-            let s = s.trim_matches('"').to_string();
-            // Prefijo UNC extendido que canonicalize añade en Windows
-            if s.starts_with(r"\?") { s[4..].to_string() } else { s }
-        })
-        .unwrap_or_default();
-    let arg1 = arg1_owned.as_str();
-    let arg1_lower = arg1.to_lowercase();
-
-    // ── spkui archivo.htx — app CLI ───────────────────────────────────────────────
-    // Sin flags  → spork run en ventana cmd (comportamiento por defecto)
-    // Con --v    → compilar a HTML y abrir en ventana spkui (modo vista web)
-
-    // ── spkui archivo.php — app PHP (lanza php sin consola) ─────────────────────
-    if arg1_lower.ends_with(".php") {
-        let php_path = std::path::Path::new(arg1);
-        if !php_path.exists() {
-            eprintln!("[spkui] No encontrado: {}", arg1);
-            std::process::exit(1);
-        }
-        let php_abs = std::fs::canonicalize(php_path)
-            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(php_path));
-        let php_dir = php_abs.parent().unwrap_or(std::path::Path::new("."));
-
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = std::process::Command::new("php")
-                .arg(&php_abs)
-                .current_dir(php_dir)
-                .creation_flags(0x08000000) // CREATE_NO_WINDOW
-                .spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new("php")
-                .arg(&php_abs)
-                .current_dir(php_dir)
-                .spawn();
-        }
-        std::process::exit(0);
-    }
-
-    // ── spkui archivo.wsk — paquete distribuible (también .wax, el nombre anterior) ──────────────────────────────
-    if arg1_lower.ends_with(".wsk") || arg1_lower.ends_with(".wax") {
-        let wax_path = std::path::Path::new(arg1);
-        if !wax_path.exists() {
-            eprintln!("[spkui] No encontrado: {}", arg1);
-            std::process::exit(1);
-        }
-        let wax_abs = std::fs::canonicalize(wax_path)
-            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(wax_path));
-        run_wax(&wax_abs);
-        std::process::exit(0);
-    }
-
-    // ── spkui build …  →  ahora lo hace spork.exe ─────────────────────────────
-    if args.len() >= 2 && args[1] == "build" {
-        eprintln!("[spkui] El empaquetado se hace con spork.exe:  spork pack <archivo.spk|.htv|.htx>   (genera .wsk)");
-        std::process::exit(1);
-    }
-
-    if arg1_lower.ends_with(".htx") {
-        let htx_path = std::path::Path::new(arg1);
-        if !htx_path.exists() {
-            eprintln!("[spkui] No encontrado: {}", arg1);
-            std::process::exit(1);
-        }
-        let htx_abs = {
-            let p = std::fs::canonicalize(htx_path)
-                .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(htx_path));
-            let s = p.to_string_lossy().into_owned();
-            let s = if s.starts_with(r"\\?\") { s[4..].to_string() } else { s };
-            std::path::PathBuf::from(s)
-        };
-        let _htx_dir = htx_abs.parent().unwrap_or(std::path::Path::new("."));
-
-        let title  = args.iter().find(|a| a.starts_with("--title="))
-            .map(|a| a.trim_start_matches("--title=").to_string())
-            .unwrap_or_else(|| htx_abs.file_stem()
-                .and_then(|s| s.to_str()).unwrap_or("spkui").to_string());
-        let width  = args.iter().find(|a| a.starts_with("--width="))
-            .and_then(|a| a.trim_start_matches("--width=").parse::<u32>().ok())
-            .unwrap_or(900);
-        let height = args.iter().find(|a| a.starts_with("--height="))
-            .and_then(|a| a.trim_start_matches("--height=").parse::<u32>().ok())
-            .unwrap_or(600);
-
-        // HTX → PTY nativa via htx_pty
-        launch_htx_pty(&htx_abs, &title, width, height);
-        return Ok(());
-    }
-
-    // ── spkui archivo.htv / archivo.html ────────────────────────────────────────
-    // .htv y .html → ventana nativa directa (wry).
-    // .spk con import "gui" → compilar a HTML → ventana nativa.
-    let file_arg = args.get(1).filter(|a| {
-        a.ends_with(".htv") || a.ends_with(".html") || a.ends_with(".htm")
-    });
-
-    if let Some(file) = file_arg {
-        let spk_path = std::path::Path::new(file);
-        if !spk_path.exists() {
-            eprintln!("[spkui] No encontrado: {}", file);
-            std::process::exit(1);
-        }
-
-        match compile_to_html(spk_path) {
-            Ok((mut html, mut cfg)) => {
-                // --devtools desde CLI sobrescribe el frontmatter
-                if args.iter().any(|a| a == "--devtools") { cfg.devtools = true; }
-
-                // Args extra (args[2], args[3], ...) → window.__spkui_args
-                // Resolvemos rutas absolutas para que readFile funcione desde cualquier cwd
-                let extra_args: Vec<String> = args.iter().skip(2)
-                    .filter(|a| !a.starts_with("--"))
-                    .map(|a| {
-                        let p = std::path::Path::new(a.as_str());
-                        if p.exists() {
-                            std::fs::canonicalize(p)
-                                .map(|abs| {
-                                    let s = abs.to_string_lossy().into_owned();
-                                    if s.starts_with(r"\\?\") { s[4..].to_string() } else { s }
-                                })
-                                .unwrap_or_else(|_| a.clone())
-                        } else {
-                            a.clone()
-                        }
-                    })
-                    .collect();
-                if !extra_args.is_empty() {
-                    let json_args = extra_args.iter()
-                        .map(|a| format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\"")))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    let inject = format!(
-                        "<script>window.__spkui_args = ['{}', {}];</script>",
-                        file, json_args
-                    );
-                    html = html.replacen("<head>", &format!("<head>{}", inject), 1);
-                }
-
-                return launch_window(html, cfg, Some(spk_path));
-            }
-            Err(e) => {
-                return show_error_window(&e, spk_path);
-            }
-        }
-    }
-
-    // ── spkui --config ventana.json ────────────────────────────────────────────
-    if args.get(1).map(|a| a == "--config").unwrap_or(false) {
-        if let Some(config_file) = args.get(2) {
-            if let Ok(text) = std::fs::read_to_string(config_file) {
-                if let Ok(v) = serde_json::from_str::<Value>(&text) {
-                    if let Some(file) = v["file"].as_str() {
-                        let spk_path = std::path::Path::new(file);
-                        match compile_to_html(spk_path) {
-                            Ok((html, mut cfg)) => {
-                                if let Some(t) = v["title"].as_str()        { cfg.title        = t.into(); }
-                                if let Some(w) = v["width"].as_u64()         { cfg.width        = w as u32; }
-                                if let Some(h) = v["height"].as_u64()        { cfg.height       = h as u32; }
-                                if let Some(w) = v["min_width"].as_u64()     { cfg.min_width    = w as u32; }
-                                if let Some(h) = v["min_height"].as_u64()    { cfg.min_height   = h as u32; }
-                                if let Some(b) = v["fullscreen"].as_bool()   { cfg.fullscreen   = b; }
-                                if let Some(b) = v["frameless"].as_bool()    { cfg.frameless    = b; }
-                                if let Some(b) = v["always_on_top"].as_bool(){ cfg.always_on_top= b; }
-                                if let Some(b) = v["transparent"].as_bool()  { cfg.transparent  = b; }
-                                if let Some(b) = v["devtools"].as_bool()     { cfg.devtools     = b; }
-                                if let Some(s) = v["on_close"].as_str()      { cfg.on_close     = s.into(); }
-                                if let Some(s) = v["icon"].as_str() {
-                                    let icon_abs = std::path::Path::new(file)
-                                        .parent().unwrap_or(std::path::Path::new("."))
-                                        .join(s);
-                                    cfg.icon_path = Some(icon_abs);
-                                }
-                                return launch_window(html, cfg, Some(spk_path));
-                            }
-                            Err(e) => { eprintln!("[spkui] {}", e); std::process::exit(1); }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // ── spkui archivo.spk — solo si tiene import "gui" ──────────────────────
-    // Sin import "gui"/"zero" → ejecutar como script de consola via bun sporkc.js run
-
-    if arg1_lower.ends_with(".spk") {
-        let spk_path = std::path::Path::new(arg1);
-        if !spk_path.exists() {
-            eprintln!("[spkui] No encontrado: {}", arg1);
-            std::process::exit(1);
-        }
-
-        let src = std::fs::read_to_string(spk_path).unwrap_or_default();
-
-        // Única regla: import "gui" → ventana. Sin él → consola.
-        let has_gui = src.lines().any(|l| { let l = l.trim(); l.starts_with("import \"gui\"") || l.starts_with("import \"web\"") });
-
-        let spk_path_abs = std::fs::canonicalize(spk_path)
-            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(spk_path));
-
-        if has_gui {
-            // App visual — compilar a HTML y abrir en ventana nativa
-            match compile_to_html(&spk_path_abs) {
-                Ok((html, mut cfg)) => {
-                    if args.iter().any(|a| a == "--devtools") { cfg.devtools = true; }
-                    return launch_window(html, cfg, Some(&spk_path_abs));
-                }
-                Err(e) => {
-                    return show_error_window(&e, &spk_path_abs);
-                }
-            }
-        } else {
-            // Script de consola — lanzar en PTY nativa spkui
-            let title = spk_path_abs
-                .file_stem().and_then(|s| s.to_str()).unwrap_or("spork")
-                .to_string();
-            launch_htx_pty(&spk_path_abs, &title, 900, 600);
-            return Ok(());
-        }
-    }
-
-    // ── spkui http://... o https://... — abrir URL en ventana nativa ──────────
-    if arg1.starts_with("http://") || arg1.starts_with("https://") {
-        let url   = arg1.to_string();
-        let devtools = args.iter().any(|a| a == "--devtools");
-        // Tamaño de ventana opcional: --window-size=WxH o --window-size=W,H
-        let (w, h) = args.iter()
-            .find(|a| a.starts_with("--window-size="))
-            .and_then(|a| {
-                let v = a.trim_start_matches("--window-size=");
-                let parts: Vec<&str> = if v.contains('x') { v.splitn(2,'x').collect() }
-                                       else { v.splitn(2,',').collect() };
-                if parts.len() == 2 {
-                    let w = parts[0].parse::<u32>().ok()?;
-                    let h = parts[1].parse::<u32>().ok()?;
-                    Some((w, h))
-                } else { None }
-            })
-            .unwrap_or((900, 700));
-        let title = args.iter()
-            .find(|a| a.starts_with("--title="))
-            .map(|a| a.trim_start_matches("--title=").to_string())
-            .unwrap_or_else(|| url.clone());
-        return launch_url(url, &title, w, h, devtools);
-    }
-
-    // spkui --edit archivo : editor de código (CodeMirror) para .htx/.htv/.spk
-    if arg1 == "--edit" {
-        let file = args.get(2).map(|s| s.trim_matches('"').to_string()).unwrap_or_default();
-        let p = std::path::PathBuf::from(&file);
-        let json = serde_json::to_string(&file).unwrap_or_else(|_| "\"\"".into());
-        let html = include_str!("editor.html")
-            .replacen("/*__EDITOR_JS__*/", include_str!("editor.js"), 1)
-            .replacen("__FILE_JSON__", &json, 1);
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("archivo");
-        let cfg = WinConfig {
-            title: format!("{} — editor spkui", name),
-            width: 980,
-            height: 760,
-            spk_dir: p.parent().map(|d| d.to_path_buf()).unwrap_or_default(),
-            icon_path: None,
-            ..Default::default()
-        };
-        return launch_window(html, cfg, None);
-    }
-
-    // Sin argumentos (doble clic en spkui.exe): pantalla de inicio con Abrir / Nuevo / Recientes
-    if args.len() < 2 {
-        let cfg = WinConfig {
-            title: "spkui".into(),
-            width: 640,
-            height: 720,
-            spk_dir: std::env::current_dir().unwrap_or_default(),
-            icon_path: None,
-            ..Default::default()
-        };
-        return launch_window(include_str!("launcher.html").to_string(), cfg, None);
-    }
-
-    eprintln!("Uso: spkui archivo.htv          -> ventana nativa");
-    eprintln!("     spkui archivo.whtv         -> escritorio");
-    eprintln!("     spkui archivo.wsk          -> extraer y ejecutar paquete distribuible");
-    eprintln!("     (empaquetar: spork pack <archivo>  -> .wsk)");
-    eprintln!("     spkui archivo.htx          -> app CLI (lanza PTY nativa)");
-    eprintln!("     spkui archivo.spk          -> ventana GUI (requiere import \"gui\")");
-    eprintln!("     spkui http://localhost:PORT -> abrir URL local en ventana nativa");
-    eprintln!("     spkui https://url          -> abrir URL en ventana nativa");
-    eprintln!();
-    eprintln!("by @uno_u_dos  ·  x.com/uno_u_dos  ·  github.com/unoudos");
-    std::process::exit(1);
-}
 
 // ── WSK — paquete ZIP distribuible (.wsk) ────────────────────────────────────
 //
@@ -1973,216 +1138,3 @@ pub fn cli_main() -> wry::Result<()> {
 //   icon.ico / icon.png → icono de la app
 //
 // El frontmatter del .htv/.htx hace de manifest (title, width, height, icon...).
-
-/// Extrae un .wsk (ZIP store) en un directorio temporal y lanza la app con spkui.
-fn run_wax(wax_abs: &std::path::Path) {
-    use std::path::Path;
-
-    let base = wax_abs.file_stem().unwrap_or_default().to_string_lossy();
-    let wax_hash: String = wax_abs.to_string_lossy()
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .rev()
-        .take(32)
-        .collect::<String>()
-        .chars()
-        .rev()
-        .collect();
-    let extract_dir = std::env::temp_dir()
-        .join(format!("spork-wax-{}-{}", base, wax_hash));
-
-    // Siempre borrar y re-extraer — evita reusar contenido de un .wsk anterior
-    if extract_dir.exists() {
-        let _ = std::fs::remove_dir_all(&extract_dir);
-    }
-    std::fs::create_dir_all(&extract_dir).unwrap_or_else(|e| {
-        eprintln!("[spkui] Error creando directorio temporal: {}", e);
-        std::process::exit(1);
-    });
-
-    let zip_data = std::fs::read(wax_abs).unwrap_or_else(|e| {
-        eprintln!("[spkui] Error leyendo {}: {}", wax_abs.display(), e);
-        std::process::exit(1);
-    });
-
-    extract_zip(&zip_data, &extract_dir);
-
-    // Buscar entry point: app.htv o app.htx en la raíz
-    let entry = ["app.htv", "app.htx"].iter()
-        .map(|n| extract_dir.join(n))
-        .find(|p| p.exists())
-        .or_else(|| {
-            std::fs::read_dir(&extract_dir).ok()?.flatten()
-                .map(|e| e.path())
-                .find(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("htv") | Some("htx")))
-        });
-
-    let entry = entry.unwrap_or_else(|| {
-        eprintln!("[spkui] No se encontró entry point (.htv/.htx) en el .wsk");
-        std::process::exit(1);
-    });
-
-    let entry_ext = entry.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-
-    eprintln!("[spkui] WAX: ejecutando {} desde {}",
-        entry.file_name().unwrap_or_default().to_string_lossy(),
-        extract_dir.display());
-
-    if entry_ext == "htx" {
-        // App CLI → PTY nativa via htx_pty
-        let title = entry.file_stem().and_then(|s| s.to_str()).unwrap_or("spkui").to_string();
-        launch_htx_pty(&entry, &title, 900, 600);
-        return;
-        // (código anterior de cmd.exe eliminado — launch_htx_pty hace el return arriba)
-    } else {
-        // App GUI (.htv) → lanzar spkui con ventana nativa
-        let spkui_exe = std::env::current_exe().unwrap_or_else(|_| Path::new("spkui").to_path_buf());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = std::process::Command::new(&spkui_exe)
-                .arg(&entry)
-                .current_dir(&extract_dir)
-                .creation_flags(0x08000000) // CREATE_NO_WINDOW
-                .spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new(&spkui_exe)
-                .arg(&entry)
-                .current_dir(&extract_dir)
-                .spawn();
-        }
-    }
-}
-
-/// Abre un .htv / .spk / .wsk en ESTE proceso (sin lanzar spkui.exe). Bloquea hasta cerrar la ventana.
-/// flags como spkui_run_html: 1 devtools · 2 sin bordes · 4 siempre encima.
-pub(crate) fn open_path(path: &std::path::Path, flags: u32) -> Result<(), String> {
-    let abs = std::fs::canonicalize(path).map_err(|e| format!("No encuentro {}: {e}", path.display()))?;
-    // canonicalize añade el prefijo \\?\ en Windows y Bun no resuelve módulos con él (backend WS): se quita, como hace spkui.exe
-    let abs = {
-        let s = abs.to_string_lossy();
-        match s.strip_prefix(r"\\?\") { Some(r) if !r.starts_with("UNC") => std::path::PathBuf::from(r), _ => abs.clone() }
-    };
-    let ext = abs.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let mut entry = abs.clone();
-    if ext == "wsk" || ext == "wax" {
-        let base = abs.file_stem().unwrap_or_default().to_string_lossy().to_string();
-        let hash: String = abs.to_string_lossy().chars().filter(|c| c.is_ascii_alphanumeric()).rev().take(32)
-            .collect::<String>().chars().rev().collect();
-        let dir = std::env::temp_dir().join(format!("spork-wax-{base}-{hash}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("No puedo crear {}: {e}", dir.display()))?;
-        let data = std::fs::read(&abs).map_err(|e| format!("Error leyendo {}: {e}", abs.display()))?;
-        extract_zip(&data, &dir);
-        entry = ["app.htv", "app.htx"].iter().map(|n| dir.join(n)).find(|p| p.exists())
-            .or_else(|| std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path())
-                .find(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("htv") | Some("htx"))))
-            .ok_or_else(|| "No hay entry point (.htv/.htx) en el .wsk".to_string())?;
-    }
-    // .htx: la consola es parte de la página, así que se compila en el WebView como un .htv. Solo si hay backend Bun (o
-    // SPKUI_NO_WEBVIEW_COMPILE) se delega en `spork run <entry>`, como hacía spkui.exe.
-    let htx_en_webview = {
-        let src = std::fs::read_to_string(&entry).unwrap_or_default();
-        let dir = entry.parent().unwrap_or(std::path::Path::new("."));
-        webcompile::applicable(&entry, &src) && !needs_bun_backend_recursive(&src, dir, 0)
-    };
-    if !htx_en_webview && entry.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("htx")).unwrap_or(false) {
-        // App de consola (.htx, también dentro de un .wsk): se delega en `spork run <entry>` (mismo camino que usaba spkui.exe).
-        let title = entry.file_stem().and_then(|s| s.to_str()).unwrap_or("spkui").to_string();
-        launch_htx_pty(&entry, &title, 900, 600);
-        return Ok(());
-    }
-    let (mut html, mut cfg) = compile_to_html(&entry)?;
-    if flags & 1 != 0 { cfg.devtools = true; }
-    if flags & 2 != 0 { cfg.frameless = true; }
-    if flags & 4 != 0 { cfg.always_on_top = true; }
-    // Argumentos extra de la línea de comandos (`spork app.htv a.txt b.txt` / `spkui.exe app.htv a.txt`) → window.__spkui_args,
-    // igual que hace `spkui archivo.htv extra…`. Se ignora el subcomando «run» y las opciones «--…».
-    let mut cli: Vec<String> = std::env::args().skip(1).collect();
-    if cli.first().map(|a| a == "run").unwrap_or(false) { cli.remove(0); }
-    // solo si el primer argumento del proceso ES este archivo (no cuando abre un script de Python/PHP… que llama a spkui.open)
-    let primero_es_este = cli.first().and_then(|a| std::fs::canonicalize(a).ok()).map(|c| c == std::fs::canonicalize(path).unwrap_or_default()).unwrap_or(false);
-    let extra: Vec<String> = cli.iter().skip(1).filter(|_| primero_es_este).filter(|a| !a.starts_with("--")).map(|a| {
-        let p = std::path::Path::new(a.as_str());
-        if p.exists() {
-            std::fs::canonicalize(p).map(|abs| { let s = abs.to_string_lossy().into_owned(); s.strip_prefix(r"\\?\").map(String::from).unwrap_or(s) }).unwrap_or_else(|_| a.clone())
-        } else { a.clone() }
-    }).collect();
-    if !extra.is_empty() {
-        let json_args = extra.iter().map(|a| format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\""))).collect::<Vec<_>>().join(", ");
-        let inject = format!("<script>window.__spkui_args = ['{}', {}];</script>", entry.display().to_string().replace('\\', "\\\\"), json_args);
-        if webcompile::is_bootstrap(&html) { webcompile::set_head_inject(inject); }   // la página compilada llega después: se inyecta al servirla
-        else { html = html.replacen("<head>", &format!("<head>{}", inject), 1); }
-    }
-    launch_window(html, cfg, Some(&entry)).map_err(|e| e.to_string())
-}
-
-/// Lo mismo que `spkui --config ventana.json` ({ file, title, width, height, min_width, min_height, fullscreen, frameless,
-/// always_on_top, transparent, devtools, on_close, icon }), pero en este proceso. Bloquea hasta cerrar la ventana.
-pub(crate) fn open_config(config_path: &std::path::Path) -> Result<(), String> {
-    let text = std::fs::read_to_string(config_path).map_err(|e| format!("No puedo leer {}: {e}", config_path.display()))?;
-    let v: Value = serde_json::from_str(&text).map_err(|e| format!("JSON no válido en {}: {e}", config_path.display()))?;
-    let file = v["file"].as_str().ok_or_else(|| "falta \"file\" en la configuración".to_string())?;
-    let file = file.strip_prefix(r"\\?\").filter(|r| !r.starts_with("UNC")).unwrap_or(file);
-    let spk_path = std::path::Path::new(file);
-    let (html, mut cfg) = compile_to_html(spk_path)?;
-    if let Some(t) = v["title"].as_str()         { cfg.title        = t.into(); }
-    if let Some(w) = v["width"].as_u64()         { cfg.width        = w as u32; }
-    if let Some(h) = v["height"].as_u64()        { cfg.height       = h as u32; }
-    if let Some(w) = v["min_width"].as_u64()     { cfg.min_width    = w as u32; }
-    if let Some(h) = v["min_height"].as_u64()    { cfg.min_height   = h as u32; }
-    if let Some(b) = v["fullscreen"].as_bool()   { cfg.fullscreen   = b; }
-    if let Some(b) = v["frameless"].as_bool()    { cfg.frameless    = b; }
-    if let Some(b) = v["always_on_top"].as_bool(){ cfg.always_on_top= b; }
-    if let Some(b) = v["transparent"].as_bool()  { cfg.transparent  = b; }
-    if let Some(b) = v["devtools"].as_bool()     { cfg.devtools     = b; }
-    if let Some(s) = v["on_close"].as_str()      { cfg.on_close     = s.into(); }
-    if let Some(s) = v["icon"].as_str() {
-        cfg.icon_path = Some(spk_path.parent().unwrap_or(std::path::Path::new(".")).join(s));
-    }
-    launch_window(html, cfg, Some(spk_path)).map_err(|e| e.to_string())
-}
-
-fn extract_zip(data: &[u8], out_dir: &std::path::Path) {
-    let mut pos = 0usize;
-    while pos + 4 <= data.len() {
-        let sig = u32::from_le_bytes([data[pos], data[pos+1], data[pos+2], data[pos+3]]);
-        if sig != 0x04034b50 { break; }
-
-        if pos + 30 > data.len() { break; }
-        let method    = u16::from_le_bytes([data[pos+8], data[pos+9]]);
-        let comp_size = u32::from_le_bytes([data[pos+18], data[pos+19], data[pos+20], data[pos+21]]) as usize;
-        let name_len  = u16::from_le_bytes([data[pos+26], data[pos+27]]) as usize;
-        let extra_len = u16::from_le_bytes([data[pos+28], data[pos+29]]) as usize;
-
-        let name_start = pos + 30;
-        let name_end   = name_start + name_len;
-        let data_start = name_end + extra_len;
-        let data_end   = data_start + comp_size;
-
-        if data_end > data.len() { break; }
-
-        let name = std::str::from_utf8(&data[name_start..name_end]).unwrap_or("file").replace('\\', "/");
-        pos = data_end;
-
-        // solo ZIP sin compresión (el que genera spork pack)
-        if method != 0 {
-            eprintln!("[spkui] {}: compresión no soportada (método {}), se omite", name, method);
-            continue;
-        }
-        // nada de rutas absolutas ni salir de la carpeta (zip slip)
-        if name.starts_with('/') || name.contains(':') || name.split('/').any(|c| c == "..") {
-            eprintln!("[spkui] ruta no permitida en el paquete, se omite: {}", name);
-            continue;
-        }
-        if name.ends_with('/') { continue; }
-
-        let out_path = out_dir.join(&name);
-        if let Some(parent) = out_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(&out_path, &data[data_start..data_end]);
-    }
-}

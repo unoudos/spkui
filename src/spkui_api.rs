@@ -346,79 +346,6 @@ fn send_fetch_error(tx: &Sender<String>, cb_id: u64, err: &str) {
 }
 
 
-#[allow(dead_code)]
-pub fn start_server_with_headers(
-    port:    u16,
-    cors:    bool,
-    headers: std::collections::HashMap<String, String>,
-    routes:  std::collections::HashMap<String, RouteConfigExt>,
-    exe_dir: PathBuf,
-) {
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::TcpListener;
-
-    std::thread::spawn(move || {
-        let listener = match TcpListener::bind(format!("0.0.0.0:{}", port)) {
-            Ok(l) => l,
-            Err(_) => return,
-        };
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue; };
-            let routes = routes.clone();
-            let exe_dir = exe_dir.clone();
-            let headers = headers.clone();
-
-            std::thread::spawn(move || {
-                let mut reader = BufReader::new(&stream);
-                let mut req_line = String::new();
-                if reader.read_line(&mut req_line).is_err() { return; }
-                let path = req_line.split_whitespace().nth(1).unwrap_or("/").to_string();
-                let path_clean = path.split('?').next().unwrap_or(&path).to_string();
-                loop {
-                    let mut line = String::new();
-                    if reader.read_line(&mut line).is_err() { break; }
-                    if line == "\r\n" || line.is_empty() { break; }
-                }
-
-                let route = routes.get(&path_clean).or_else(|| routes.get("/"));
-                let mut resp_headers = String::new();
-                if cors {
-                    resp_headers.push_str("Access-Control-Allow-Origin: *\r\n");
-                }
-                for (k, v) in &headers {
-                    resp_headers.push_str(&format!("{}: {}\r\n", k, v));
-                }
-
-                if let Some(cfg) = route {
-                    let (status, body, ct) = if let Some(ref file) = cfg.file {
-                        let safe = file.replace("../", "");
-                        match std::fs::read(exe_dir.join(&safe)) {
-                            Ok(b) => (200u16, b, cfg.content_type.clone()),
-                            Err(_) => (404, b"not found".to_vec(), "text/plain".into()),
-                        }
-                    } else if let Some(ref b) = cfg.body {
-                        (200, b.as_bytes().to_vec(), cfg.content_type.clone())
-                    } else {
-                        (404, b"not found".to_vec(), "text/plain".into())
-                    };
-
-                    let header = format!("HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}\r\n", status, ct, body.len(), resp_headers);
-                    let _ = stream.write_all(header.as_bytes());
-                    let _ = stream.write_all(&body);
-                }
-            });
-        }
-    });
-}
-
-#[derive(Clone)]
-#[allow(dead_code)]
-pub struct RouteConfigExt {
-    pub file:         Option<String>,
-    pub body:         Option<String>,
-    pub content_type: String,
-}
-
 // ── IPC HTTP server — canal bidireccional real JS ↔ Rust ─────────────────────
 //
 // Arranca un TcpListener en un puerto aleatorio.
@@ -454,97 +381,36 @@ pub struct IpcServerConfig {
     pub is_fullscreen: std::sync::Arc<std::sync::Mutex<bool>>,
     pub devtools_enabled: bool,
     pub ws_clients:      WsClients,   // broadcast a clientes WebSocket
-    pub sql:             std::sync::Arc<crate::sql::SqlBridge>,   // sqlOpen/sqlExec/sqlQuery/sqlClose
     pub proc:            std::sync::Arc<crate::proc::ProcBridge>,   // procOpen/procSend/procClose (proc.rs)
-    pub serial:          std::sync::Arc<crate::serial::SerialBridge>,   // serialList/Open/Write/Close (serial.rs)
+    pub token:           String,   // token de la ventana: sin él /invoke y el WebSocket responden 403
+    pub host_ctx:        String,   // contexto que el anfitrión (spork.exe…) recibe con sus comandos
+    pub win_id:          u64,      // id de esta ventana en la API C
 }
 
-/// Arranca el servidor HTTP IPC en un puerto aleatorio.
-/// Devuelve el puerto asignado — se inyecta en el JS como window.__spkui_ipc_port.
-pub fn start_ipc_http_server(cfg: IpcServerConfig) -> u16 {
-    use std::net::TcpListener;
-    let listener = TcpListener::bind("127.0.0.1:0").expect("IPC HTTP: bind falló");
-    let port = listener.local_addr().unwrap().port();
-
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { continue };
-            let cfg = cfg.clone();
-            std::thread::spawn(move || handle_ipc_connection(stream, cfg));
-        }
+/// POST /invoke atendido por el servidor de assets (mismo origen que la página: sin CORS ni puerto aparte).
+/// `head` es lo ya leído del socket; el cuerpo se completa con Content-Length. Exige la cabecera X-Spkui-Token.
+pub fn handle_invoke(mut stream: std::net::TcpStream, head: &[u8], cfg: &IpcServerConfig) {
+    use std::io::Write;
+    let hend = head.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4).unwrap_or(head.len());
+    let hdr = String::from_utf8_lossy(&head[..hend]);
+    let token_ok = hdr.lines().skip(1).any(|l| {
+        l.split_once(':').map(|(k, v)| k.trim().eq_ignore_ascii_case("x-spkui-token") && v.trim() == cfg.token).unwrap_or(false)
     });
-
-    port
-}
-
-fn handle_ipc_connection(mut stream: std::net::TcpStream, cfg: IpcServerConfig) {
-    use std::io::{BufRead, BufReader, Read, Write};
-
-    let mut reader = BufReader::new(stream.try_clone().unwrap());
-
-    // ── Leer línea de request y headers ──────────────────────────────────────
-    let mut first_line = String::new();
-    if reader.read_line(&mut first_line).is_err() { return; }
-    let first_line = first_line.trim_end().to_string();
-
-    // Leer headers hasta la línea vacía, extraer Content-Length
-    let mut content_length: usize = 0;
-    loop {
-        let mut line = String::new();
-        match reader.read_line(&mut line) {
-            Ok(0) | Err(_) => break,
-            _ => {}
-        }
-        let line = line.trim_end();
-        if line.is_empty() { break; }
-        if let Some(val) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-            content_length = val.trim().parse().unwrap_or(0);
-        }
-    }
-
-    // ── Preflight CORS ────────────────────────────────────────────────────────
-    if first_line.starts_with("OPTIONS") {
-        let _ = stream.write_all(
-            b"HTTP/1.1 204 No Content\r\n\
-Access-Control-Allow-Origin: *\r\n\
-Access-Control-Allow-Methods: POST, OPTIONS\r\n\
-Access-Control-Allow-Headers: Content-Type\r\n\
-Access-Control-Max-Age: 86400\r\n\
-Content-Length: 0\r\n\
-\r\n"
-        );
+    if !token_ok {
+        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     }
-
-    if !first_line.starts_with("POST /invoke") {
-        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+    let body_bytes = crate::read_request_body(&mut stream, head);
+    let Ok(body) = std::str::from_utf8(&body_bytes) else {
+        ipc_respond(&mut stream, false, Value::Null, Some("body no es UTF-8"));
         return;
-    }
-
-    // ── Leer body con Content-Length exacto ───────────────────────────────────
-    let mut body_bytes = vec![0u8; content_length];
-    if content_length > 0 {
-        if reader.read_exact(&mut body_bytes).is_err() { return; }
-    }
-    let body = match std::str::from_utf8(&body_bytes) {
-        Ok(s)  => s.trim(),
-        Err(_) => {
-            ipc_respond(&mut stream, false, Value::Null, Some("body no es UTF-8"));
-            return;
-        }
     };
-
-    let v: Value = match serde_json::from_str(body) {
+    let v: Value = match serde_json::from_str(body.trim()) {
         Ok(v)  => v,
-        Err(e) => {
-            ipc_respond(&mut stream, false, Value::Null,
-                Some(&format!("JSON inválido: {e}")));
-            return;
-        }
+        Err(e) => { ipc_respond(&mut stream, false, Value::Null, Some(&format!("JSON inválido: {e}"))); return; }
     };
-
     let cmd = v["cmd"].as_str().unwrap_or("").to_string();
-    dispatch_ipc_cmd(&cmd, &v, &mut stream, &cfg);
+    dispatch_ipc_cmd(&cmd, &v, &mut stream, cfg);
 }
 
 /// Escribe la respuesta HTTP JSON.
@@ -562,7 +428,6 @@ fn ipc_respond(stream: &mut std::net::TcpStream, ok: bool, result: Value, error:
     let header = format!(
         "HTTP/1.1 200 OK\r\n\
 Content-Type: application/json\r\n\
-Access-Control-Allow-Origin: *\r\n\
 Connection: close\r\n\
 Content-Length: {}\r\n\
 \r\n",
@@ -584,26 +449,8 @@ fn dispatch_ipc_cmd(
     stream: &mut std::net::TcpStream,
     cfg:    &IpcServerConfig,
 ) {
-    // ── SQLite: sqlOpen / sqlExec / sqlQuery / sqlClose (ver sql.rs) ─────────
-    if let Some(r) = cfg.sql.handle(cmd, v) {
-        match r {
-            Ok(val) => ipc_respond(stream, true, val, None),
-            Err(e)  => ipc_respond(stream, false, Value::Null, Some(&e)),
-        }
-        return;
-    }
-
     // ── proc(): procesos hijo hablados por líneas (ver proc.rs) ─────────────
     if let Some(r) = cfg.proc.handle(cmd, v) {
-        match r {
-            Ok(val) => ipc_respond(stream, true, val, None),
-            Err(e)  => ipc_respond(stream, false, Value::Null, Some(&e)),
-        }
-        return;
-    }
-
-    // ── serie / Bluetooth SPP (ver serial.rs) ─────────────────────────────────
-    if let Some(r) = cfg.serial.handle(cmd, v) {
         match r {
             Ok(val) => ipc_respond(stream, true, val, None),
             Err(e)  => ipc_respond(stream, false, Value::Null, Some(&e)),
@@ -720,28 +567,6 @@ fn dispatch_ipc_cmd(
 
         // ── Diálogo nativo de archivo ─────────────────────────────────────────
         // Bloquea hasta que el usuario elige (rfd es síncrono en el hilo que llama)
-
-        "launch" => {
-            let path = v["path"].as_str().unwrap_or("").to_string();
-            let edit = v["edit"].as_bool().unwrap_or(false);
-            match crate::launcher::abrir(&path, edit) {
-                Ok(())  => ipc_respond(stream, true, Value::Bool(true), None),
-                Err(e)  => ipc_respond(stream, false, Value::Null, Some(&e)),
-            }
-        }
-
-        "deleteApp" => {
-            let path = v["path"].as_str().unwrap_or("").to_string();
-            match crate::launcher::eliminar(&path) {
-                Ok(())  => ipc_respond(stream, true, Value::Bool(true), None),
-                Err(e)  => ipc_respond(stream, false, Value::Null, Some(&e)),
-            }
-        }
-
-        "recentList" => {
-            let l = crate::launcher::recent_load();
-            ipc_respond(stream, true, serde_json::json!(l), None);
-        }
 
         "dialog" => {
             let kind  = v["kind"].as_str().unwrap_or("open").to_string();
@@ -881,40 +706,6 @@ fn dispatch_ipc_cmd(
                     .collect())
             };
             ipc_respond(stream, true, result, None);
-        }
-
-        // ── Wi-Fi ─────────────────────────────────────────────────────────────
-        // → [{ ssid, bssid, dbm, calidad, mhz, canal, banda, seguridad }] ordenadas por señal
-        // Windows: netsh wlan · Linux: nmcli (mismo formato que el comando wifiScan de Android)
-
-        // ping ICMP con el `ping` del sistema: una muestra por llamada → { host, ok, ms }
-        // (el .htx repite y decide el intervalo; sin shell, el host se valida: solo letras, cifras . - _ :)
-
-        "ping" => {
-            let host    = v["host"].as_str().unwrap_or("").to_string();
-            let timeout = v["timeout"].as_u64().unwrap_or(2000);
-            let shown   = host.clone();
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || { let _ = tx.send(crate::ping::ping(&host, timeout)); });
-            match rx.recv().unwrap_or(Err("timeout".into())) {
-                Ok(r)  => ipc_respond(stream, true, serde_json::json!({ "host": shown, "ok": r.is_some(), "ms": r }), None),
-                Err(e) => ipc_respond(stream, false, Value::Null, Some(&e)),
-            }
-        }
-
-        "wifiScan" => {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || { let _ = tx.send(crate::wifi::scan()); });
-            match rx.recv().unwrap_or(Err("timeout".into())) {
-                Ok(nets) => {
-                    let list: Vec<Value> = nets.iter().map(|n| serde_json::json!({
-                        "ssid": n.ssid, "bssid": n.bssid, "dbm": n.dbm, "calidad": n.calidad,
-                        "mhz": n.mhz, "canal": n.canal, "banda": n.banda(), "seguridad": n.seguridad,
-                    })).collect();
-                    ipc_respond(stream, true, Value::Array(list), None);
-                }
-                Err(e) => ipc_respond(stream, false, Value::Null, Some(&e)),
-            }
         }
 
         // ── Acceso a archivos ─────────────────────────────────────────────────
@@ -1299,8 +1090,13 @@ fn dispatch_ipc_cmd(
         }
 
         other => {
-            ipc_respond(stream, false, Value::Null,
-                Some(&format!("comando desconocido: {other}")));
+            // Lo que el núcleo no conoce se ofrece al anfitrión (spork.exe: sqlOpen, serialList, ping…).
+            match crate::ffi::host_command(&cfg.host_ctx, cfg.win_id, other, v) {
+                Some(Ok(val)) => ipc_respond(stream, true, val, None),
+                Some(Err(e))  => ipc_respond(stream, false, Value::Null, Some(&e)),
+                None => ipc_respond(stream, false, Value::Null,
+                    Some(&format!("comando desconocido: {other}"))),
+            }
         }
     }
 }
@@ -1373,6 +1169,7 @@ pub fn new_ws_clients() -> WsClients {
 /// Arranca el servidor WebSocket en un puerto aleatorio.
 /// Devuelve el puerto asignado.
 pub fn start_ws_server(
+    token:      String,
     eval_tx:    std::sync::mpsc::Sender<String>,
     ws_clients: WsClients,
     ipc_emit:   crate::spkui_ipc::NotifyChannels,
@@ -1389,8 +1186,9 @@ pub fn start_ws_server(
             let eval_tx    = eval_tx.clone();
             let ws_clients = ws_clients.clone();
             let ipc_emit   = ipc_emit.clone();
+            let token      = token.clone();
             std::thread::spawn(move || {
-                ws_handle_client(stream, eval_tx, ws_clients, ipc_emit);
+                ws_handle_client(stream, token, eval_tx, ws_clients, ipc_emit);
             });
         }
     });
@@ -1407,6 +1205,7 @@ pub fn ws_broadcast(clients: &WsClients, msg: &str) {
 
 fn ws_handle_client(
     mut stream: std::net::TcpStream,
+    token:      String,
     eval_tx:    std::sync::mpsc::Sender<String>,
     ws_clients: WsClients,
     ipc_emit:   crate::spkui_ipc::NotifyChannels,
@@ -1414,9 +1213,13 @@ fn ws_handle_client(
     use std::io::{Read, Write};
 
     // ── Handshake HTTP→WS (RFC 6455) ─────────────────────────────────────────
-    let key = match ws_read_handshake(&mut stream) {
+    let key = match ws_read_handshake(&mut stream, &token) {
         Some(k) => k,
-        None    => return,
+        None    => {
+            use std::io::Write;
+            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            return;
+        }
     };
     let accept = ws_accept_key(&key);
     let response = format!(
@@ -1502,11 +1305,15 @@ fn ws_handle_client(
 
 // ── RFC 6455 — handshake, framing ────────────────────────────────────────────
 
-fn ws_read_handshake(stream: &mut std::net::TcpStream) -> Option<String> {
+fn ws_read_handshake(stream: &mut std::net::TcpStream, token: &str) -> Option<String> {
     use std::io::Read;
     let mut buf = [0u8; 4096];
     let n = stream.read(&mut buf).ok()?;
     let req = std::str::from_utf8(&buf[..n]).ok()?;
+    // la página conecta a ws://127.0.0.1:<puerto>/?t=<token>; otra web (o proceso sin el token) no pasa
+    let path = req.lines().next()?.split_whitespace().nth(1)?;
+    let t = path.split_once('?').map(|(_, q)| q).unwrap_or("").split('&').find_map(|kv| kv.strip_prefix("t="))?;
+    if t != token { return None; }
     // Extraer Sec-WebSocket-Key
     for line in req.lines() {
         if let Some(rest) = line.strip_prefix("Sec-WebSocket-Key:") {

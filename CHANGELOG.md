@@ -1,3 +1,12 @@
+# Cambios — spkui reducido a núcleo (dic 2026)
+
+- Desaparecen `spkui.exe`, el CLI, el launcher y el editor. `spkui_open*` / `vspk_open*` salen de la DLL y de todos los bindings.
+- Pasan a `run` (spork.exe): abrir .htv/.htx/.spk/.wsk, frontmatter, compilador en el WebView, sidecar de Bun, SQLite, serie, BLE, wifiScan y ping.
+- Nuevo gancho C para anfitriones: `spkui_run_window`, `spkui_set_command_handler`, `spkui_set_route_handler`, `spkui_set_closed_handler`, `spkui_reply`, `spkui_reply_http`.
+- Seguridad: `/invoke` ya no es un servidor aparte con CORS `*` y sin credenciales. Lo atiende el servidor de assets (mismo origen) y exige la cabecera `X-Spkui-Token`, un token aleatorio por ventana (`window.__spkui_token`). El WebSocket exige `?t=<token>`. Una web externa o un proceso sin el token recibe 403.
+- Menos puertos por ventana: sin el de `/invoke` y se borra el servidor muerto que escuchaba en `0.0.0.0`.
+- Se quedan en el núcleo: ventana, servidor de assets, `fetch` sin CORS, `proc`, menús nativos (muda), notificaciones, `watch`, diálogos, portapapeles.
+
 ## Renombrado vspk → spkui
 - Todo pasa a llamarse spkui (librería, funciones `spkui_*`, `window.spkui_emit`, `SPKUI_*`, paquete `spkui`).
 - Alias de retrocompatibilidad: símbolos `vspk_*` en la DLL, `window.vspk_emit`, `VSPK_DLL`, paquete Python `vspk`.

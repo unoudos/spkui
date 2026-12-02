@@ -38,7 +38,6 @@ struct Api {
   int (*eval)(const char*);
   int (*close)();
   int (*run_html)(const char*, const char*, unsigned, unsigned, const char*, unsigned);
-  int (*open)(const char*, unsigned);
 };
 
 inline bool exists(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0; }
@@ -90,7 +89,6 @@ inline Api& api() {
     x.eval     = sym<int (*)(const char*)>(h, "spkui_eval");
     x.close    = sym<int (*)()>(h, "spkui_close");
     x.run_html = sym<int (*)(const char*, const char*, unsigned, unsigned, const char*, unsigned)>(h, "spkui_run_html");
-    x.open     = sym<int (*)(const char*, unsigned)>(h, "spkui_open");
     return x;
   }();
   return a;
@@ -122,7 +120,6 @@ inline int run(const std::string& html, const std::string& title = "spkui", unsi
 }
 
 // Abre un .htv / .spk / .wsk en este proceso y NO vuelve hasta que se cierra.
-inline int open(const std::string& path, unsigned flags = 0) { return detail::api().open(path.c_str(), flags); }
 
 }  // namespace spkui
 #endif
