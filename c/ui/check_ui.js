@@ -106,5 +106,87 @@ m = V([
 ]);
 ok(m.length === 0, "árbol correcto sin problemas: " + JSON.stringify(m));
 
+// ── novedades: archivo, canvas con eventos, conmutador, layout ──
+m = msgs([{ t: "canvas", id: "cv", events: "mouse wheell" }]);
+ok(has(m, /events: "wheell" no existe.*¿Quisiste decir "wheel"\?/), "evento de canvas con errata: " + m);
+m = Ui.validate({ layout: "wdie", c: [] }).map(i => i.msg);
+ok(has(m, /layout "wdie" no existe.*"wide"/), "layout con errata: " + m);
+m = msgs([{ t: "input", id: "f", type: "file", value: "x.mp3" }]);
+ok(has(m, /input file no admite "value"/), "file con value: " + m);
+m = msgs([{ t: "input", id: "t", type: "text", accept: "audio/*" }]);
+ok(has(m, /accept\/multiple solo tienen efecto con type=file/), "accept fuera de file: " + m);
+m = msgs([{ t: "button", id: "b", text: "x", checked: true }]);
+ok(has(m, /"checked" solo tiene efecto con toggle/), "checked sin toggle: " + m);
+m = msgs([{ t: "img", alt: "x" }]);
+ok(has(m, /falta el atributo obligatorio "src"/), "img sin src: " + m);
+m = Ui.validate({ layout: "wide", c: [
+  { t: "row", c: [
+    { t: "button", id: "mute", text: "M", toggle: "true", checked: "false", title: "Silencio" },
+    { t: "input", id: "pista", type: "file", accept: "audio/*,.mp3", text: "Cargar…" },
+    { t: "span", bind: "pista", grow: 1 },
+    { t: "spacer" },
+    { t: "button", id: "play", bind: "icono" } ] },
+  { t: "canvas", id: "onda", fill: true, height: 140, events: "mouse wheel drop resize" },
+  { t: "textarea", id: "notas", rows: 3, live: true },
+  { t: "img", src: "assets/logo.png", width: 32 },
+  { t: "p", bind: "mute" }, { t: "p", bind: "notas" } ], state: { icono: "▶" } });
+ok(m.length === 0, "árbol con las novedades sin problemas: " + JSON.stringify(m));
+
+// ── show, list, dialog, shortcut ──
+m = msgs([{ t: "p", text: "x", show: "verr" }, { t: "input", id: "ver", type: "checkbox" }]);
+ok(has(m, /show="verr" no corresponde.*¿Quisiste decir "ver"\?/), "show a estado inexistente: " + m);
+m = msgs([{ t: "p", text: "x", show: "!ver" }, { t: "input", id: "ver", type: "checkbox" }]);
+ok(m.length === 0, "show negado sin problemas: " + m);
+m = msgs([{ t: "list", id: "l", bind: "xs" }]);
+ok(has(m, /necesita hijos/), "list sin plantilla: " + m);
+m = msgs([{ t: "list", id: "l", bind: "xs", c: [{ t: "input", id: "q", type: "text" }] }]);
+ok(has(m, /<input> no se admite dentro de una <list>/), "campo dentro de list: " + m);
+m = msgs([{ t: "list", id: "l", c: [{ t: "span", text: "{}" }] }]);
+ok(has(m, /falta el atributo obligatorio "bind"/), "list sin bind: " + m);
+m = msgs([{ t: "dialog", text: "Hola" }]);
+ok(has(m, /falta el atributo obligatorio "show"/), "dialog sin show: " + m);
+m = msgs([{ t: "shortcut", keys: "Ctlr+S", emit: "g" }]);
+ok(has(m, /modificador "ctlr".*¿Quisiste decir "ctrl"\?/), "modificador con errata: " + m);
+m = msgs([{ t: "shortcut", keys: "Spcae", emit: "g" }]);
+ok(has(m, /tecla "spcae" no reconocida.*"space"/), "tecla con errata: " + m);
+m = msgs([{ t: "shortcut", keys: "Space" }]);
+ok(has(m, /falta el atributo obligatorio "emit"/), "shortcut sin emit: " + m);
+m = Ui.validate({ state: { pistas: [], ajustes: false }, c: [
+  { t: "button", id: "quitar", text: "fuera de la lista" },
+  { t: "list", id: "pistas", bind: "pistas", empty: "Sin pistas", dir: "col", c: [
+    { t: "row", c: [{ t: "span", text: "{#}. {nombre}", grow: 1 }, { t: "button", id: "quitar", text: "✕" }] } ] },
+  { t: "dialog", id: "dlg", show: "ajustes", text: "Ajustes", c: [{ t: "input", id: "vol", type: "range" }] },
+  { t: "p", text: "Vacía", show: "!pistas" },
+  { t: "shortcut", keys: "Space, K", emit: "play" }, { t: "shortcut", keys: "Ctrl+S", emit: "guardar" },
+  { t: "shortcut", keys: "Shift+Left", emit: "atras" }, { t: "shortcut", keys: "F5", emit: "r" }, { t: "shortcut", keys: "Ctrl++", emit: "zoom" } ] });
+ok(m.length === 0, "árbol con list/dialog/shortcut sin problemas: " + JSON.stringify(m));
+
+// ── tabs, table, persist ──
+m = msgs([{ t: "tab", text: "x" }]);
+ok(has(m, /<tab> solo va dentro de <tabs>/), "tab suelta: " + m);
+m = msgs([{ t: "tabs", id: "v", c: [{ t: "p", text: "x" }] }]);
+ok(has(m, /dentro de <tabs> solo van <tab>/), "otra cosa dentro de tabs: " + m);
+m = msgs([{ t: "tabs", id: "v", c: [{ t: "tab", text: "A" }, { t: "tab", text: "A" }] }]);
+ok(has(m, /mismo valor "A"/), "pestañas repetidas: " + m);
+m = msgs([{ t: "tabs", id: "v", value: "ajustez", c: [{ t: "tab", text: "Mezcla" }, { t: "tab", text: "Ajustes", value: "ajustes" }] }]);
+ok(has(m, /value "ajustez" no es ninguna pestaña.*"ajustes"/), "value de tabs con errata: " + m);
+m = msgs([{ t: "tabs", id: "v" }]);
+ok(has(m, /al menos una <tab>/), "tabs vacío: " + m);
+m = msgs([{ t: "table", id: "t", bind: "xs" }]);
+ok(has(m, /falta el atributo obligatorio "cols"/), "table sin cols: " + m);
+m = msgs([{ t: "button", id: "b", text: "x", persist: true }]);
+ok(has(m, /persist" solo tiene efecto en un botón con toggle/), "persist en botón normal: " + m);
+m = msgs([{ t: "input", id: "f", type: "file", persist: true }]);
+ok(has(m, /input file no puede recordarse/), "persist en file: " + m);
+m = Ui.validate({ state: { filas: [] }, c: [
+  { t: "tabs", id: "vista", value: "datos", persist: true, c: [
+    { t: "tab", text: "Mezcla", c: [{ t: "input", id: "vol", type: "range", persist: true }, { t: "button", id: "mute", toggle: true, persist: true, text: "M" }] },
+    { t: "tab", text: "Datos", value: "datos", c: [{ t: "table", id: "tabla", bind: "filas", cols: "nombre=Pista|bpm=BPM|info.dur=Duración", sort: true, striped: true, empty: "Nada" }] } ] },
+  { t: "p", bind: "vista", text: "Pestaña: {}" },
+  { t: "select", id: "tema", options: "light=Claro|dark=Oscuro", persist: "true" },
+  { t: "textarea", id: "notas", persist: true },
+  { t: "list", id: "lp", bind: "filas", persist: true, c: [{ t: "span", text: "{}" }] }, { t: "table", id: "tp", bind: "filas", cols: "a=A", persist: true } ] });
+ok(m.length === 0, "árbol con tabs/table/persist sin problemas: " + JSON.stringify(m));
+
 console.log((fails ? "✘ " : "✔ ") + (total - fails) + "/" + total + " comprobaciones correctas");
 process.exit(fails ? 1 : 0);

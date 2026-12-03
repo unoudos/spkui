@@ -31,6 +31,20 @@ Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **J
 - Los valores pueden mandarse como texto: `min="430"`, `checked="true"`; un atributo sin valor (`checked`, `disabled`) vale `true`.
 - Cualquier error (atributo desconocido, valor no válido, id repetido…) se avisa al abrir la ventana, con sugerencia si parece una errata. Los avisos llegan al programa como eventos `ui:error` y `ui:warn`; la cabecera de C los imprime por `stderr`.
 
+### Ventana: tema y disposición
+Además de los widgets, el árbol lleva `theme` (`light` / `dark`), `primary` (color de acento) y `layout`:
+- `app` (por defecto): centrada, con márgenes y controles grandes; aspecto de app móvil.
+- `wide`: herramienta de escritorio a todo el ancho (editores, mezcladores, visores): sin márgenes, filas tipo barra de herramientas y controles compactos.
+
+En JS: `Ui.build({ theme: "dark", layout: "wide", c: [...] })`.
+
+### Recordar entre sesiones (`persist`)
+`persist: true` en `input`, `select`, `textarea`, un botón `toggle`, `tabs`, `list` o `table` guarda su valor y lo recupera al abrir la ventana. Para cualquier otro estado: `Ui.persist("clave")`.
+- **Con spkui** (escritorio compilado con `--features sql`, y Android) se guarda en **SQLite**: archivo `ui.db` en la carpeta de datos de la app, tabla `ui (app, clave, valor)` con el valor en JSON. Se puede abrir con DB Browser, copiar o leer desde el programa.
+- **Sin SQLite** (navegador normal, o una dll sin `sql`) se guarda en el `localStorage` del navegador: unos 5 MB y se pierde si se borran los datos del navegador. Al pasar a SQLite, lo que hubiera en `localStorage` se copia solo.
+- Si el árbol usa `persist`, la ventana se pinta después de leer lo guardado (unos milisegundos): espera a `ui:ready` antes de llamar a `Ui.set`.
+- Es para estado de la interfaz y listas pequeñas. Para datos de verdad (búsquedas, relaciones, miles de filas) usa `__spkui.sql` directamente o tu programa.
+
 ## Atributos comunes
 
 Valen en todas las etiquetas.
@@ -40,6 +54,9 @@ Valen en todas las etiquetas.
 | `id` | str | | Identificador único; nombre del evento que recibe el programa. |
 | `class` | str | | Clases CSS añadidas (por ejemplo de `spork.css`: `sz-btn-danger`). |
 | `style` | str | | Estilo CSS en línea, añadido al del widget. |
+| `title` | str | | Texto de ayuda al pasar el ratón (tooltip). |
+| `grow` | num | | Dentro de un `row`, cuánto se estira para llenar el sitio libre (`1` = todo lo que quede). |
+| `show` | str | | Visible solo mientras el estado `clave` sea verdadero; con `!clave`, al revés. Sin código: el programa hace `Ui.set("clave", true)`. |
 
 ## Contenedores
 
@@ -71,6 +88,9 @@ Fila horizontal con huecos; salta de línea si no cabe. Por defecto centra los h
 | Atributo | Tipo | Obl. | Descripción |
 |---|---|---|---|
 | `align` | start / center / end | | Alineación horizontal de los hijos (por defecto `center`). |
+
+### `spacer` — *añadido (no es HTML)*
+Hueco elástico dentro de un `row`: empuja lo que va detrás hasta el final (por ejemplo, el botón de tema a la derecha de una barra).
 
 ### `col` — *añadido (no es HTML)*
 Columna con huecos.
@@ -109,14 +129,19 @@ Línea separadora. Sin atributos propios.
 ## Controles
 
 ### `button`
-Botón. Al pulsarlo llega el evento `id` (sin `v`).
+Botón. Al pulsarlo llega el evento `id` (sin `v`). Con `toggle` es un **conmutador**: crea el estado booleano `id`, se ve pulsado (clase `sz-on`) y el evento lleva `{"v": true/false}`.
 
 | Atributo | Tipo | Obl. | Descripción |
 |---|---|---|---|
-| `text` | str | | Texto del botón. |
+| `text` | str | | Texto del botón (o plantilla con `{}` si hay `bind`). |
+| `bind` | str | | Estado que muestra el texto (por ejemplo ▶ / ⏸ que cambia el programa con `Ui.set`). |
+| `dec` | num | | Decimales del valor enlazado. |
 | `variant` | filled / outlined / text / danger | | Aspecto (por defecto `filled`). |
 | `size` | sm / lg | | Tamaño. |
 | `disabled` | bool | | Desactivado. |
+| `toggle` | bool | | Conmutador (silencio, solo, bucle…). |
+| `checked` | bool | | Estado inicial de un conmutador. |
+| `persist` | bool | | Recuerda el valor entre sesiones (ver «Recordar entre sesiones»). |
 
 ### `input`
 Campo de entrada. Crea el estado `id`. Evento: `{"v": valor}` (número, texto o booleano según `type`).
@@ -124,7 +149,7 @@ Campo de entrada. Crea el estado `id`. Evento: `{"v": valor}` (número, texto o 
 | Atributo | Tipo | Obl. | Descripción |
 |---|---|---|---|
 | `id` | str | sí | Necesario: es el estado y el evento. |
-| `type` | range / text / number / password / checkbox | | `range` = slider. Por defecto `text`. |
+| `type` | range / text / number / password / checkbox / file | | `range` = slider. `file` = botón para elegir archivo (ver abajo). Por defecto `text`. |
 | `value` | any | | Valor inicial (no en `checkbox`). |
 | `checked` | bool | | Estado inicial de un `checkbox`. |
 | `min` | num | | Mínimo (`range`, `number`). Por defecto 0 en `range`. |
@@ -133,7 +158,25 @@ Campo de entrada. Crea el estado `id`. Evento: `{"v": valor}` (número, texto o 
 | `placeholder` | str | | Texto de ayuda (`text`, `password`, `number`). |
 | `disabled` | bool | | Desactivado. |
 | `live` | bool | | `range`: avisa mientras arrastras (por defecto sí). `text`: avisa en cada tecla (por defecto solo al terminar). |
-| `text` | str | | Etiqueta junto a un `checkbox`. |
+| `text` | str | | Etiqueta junto a un `checkbox`, o texto del botón de un `file`. |
+| `accept` | str | | `file`: tipos admitidos, como en HTML (`audio/*,.mp3`). |
+| `multiple` | bool | | `file`: permite elegir varios; el evento lleva una lista. |
+| `persist` | bool | | Recuerda el valor entre sesiones (ver «Recordar entre sesiones»). |
+
+**`type=file`**: el estado `id` guarda el nombre del archivo (sirve para `bind`). El evento depende de dónde corre el programa: con `Ui.on(id, fn)` (programa dentro de la página, Spork/JS) llega el objeto `File` del navegador, listo para leer; un programa de fuera (C, Python, Go…) recibe `{"v": {"name", "size", "type", "path"}}` (`path` solo si la ventana lo conoce).
+
+### `textarea`
+Texto de varias líneas. Crea el estado `id`. Evento: `{"v": "texto"}`.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `id` | str | sí | Estado y evento. |
+| `value` | str | | Texto inicial. |
+| `rows` | num | | Líneas visibles. |
+| `placeholder` | str | | Texto de ayuda. |
+| `disabled` | bool | | Desactivado. |
+| `live` | bool | | Avisa en cada tecla (por defecto solo al terminar). |
+| `persist` | bool | | Recuerda el valor entre sesiones (ver «Recordar entre sesiones»). |
 
 ### `select`
 Lista desplegable. Crea el estado `id`. Evento: `{"v": "valor"}`.
@@ -144,6 +187,7 @@ Lista desplegable. Crea el estado `id`. Evento: `{"v": "valor"}`.
 | `options` | opts | sí | `"valor=Texto\|valor=Texto"`; sin `=` el valor es el texto. |
 | `value` | str | | Opción inicial (por defecto la primera). |
 | `disabled` | bool | | Desactivado. |
+| `persist` | bool | | Recuerda el valor entre sesiones (ver «Recordar entre sesiones»). |
 
 ### `progress`
 Barra de progreso que **lee** un estado.
@@ -155,13 +199,38 @@ Barra de progreso que **lee** un estado.
 | `max` | num | | Valor que equivale a 100 % (por defecto 100). |
 
 ### `canvas`
-Lienzo vacío para dibujar a mano con `ui_eval` (el escape hacia HTML5/JS).
+Lienzo para dibujar a mano (con `ui_eval`, o directamente en la página). Puede avisar de ratón, rueda, archivos soltados y teclas.
 
 | Atributo | Tipo | Obl. | Descripción |
 |---|---|---|---|
 | `id` | str | sí | Identificador del `<canvas>`. |
-| `width` | num | | Ancho en píxeles (por defecto 300). |
+| `width` | num | | Ancho en píxeles (por defecto 300). Sin efecto con `fill`. |
 | `height` | num | | Alto en píxeles (por defecto 150). |
+| `fill` | bool | | Ocupa todo el ancho y ajusta su resolución a la pantalla (nítido en HiDPI) al cambiar de tamaño. |
+| `events` | str | | Eventos que manda, separados por espacios: `mouse hover wheel drop key resize`. |
+
+Eventos (`id` del canvas + sufijo):
+
+| Cuándo | Evento | Datos (`v`) |
+|---|---|---|
+| Pulsar / soltar (`mouse`) | `id:down` / `id:up` | `{x, y, w, h, b, shift, ctrl, alt}` (px CSS) |
+| Arrastrar (`mouse`); también sin pulsar con `hover` | `id:move` | lo mismo + `down` |
+| Rueda (`wheel`); la página no se desplaza | `id:wheel` | lo mismo + `dx, dy` |
+| Soltar archivos encima (`drop`) | `id:drop` | lista, como en `input type=file` |
+| Tecla con el canvas enfocado (`key`) | `id:key` | `{key, code, shift, ctrl, alt}` |
+| Cambio de tamaño con `fill` (`resize`) | `id:resize` | `{w, h, dpr}` |
+
+Con `mouse` el ratón queda capturado mientras arrastras, aunque salgas del canvas. `hover` manda muchos eventos: úsalo solo si el programa corre en la página o los necesita de verdad.
+
+### `img`
+Imagen.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `src` | str | sí | Ruta o URL (dentro de un `.wsk`, `assets/…`). |
+| `alt` | str | | Texto alternativo. |
+| `width` | num | | Ancho en píxeles. |
+| `height` | num | | Alto en píxeles. |
 
 ### `alert` — *añadido (no es HTML)*
 Aviso con color. Mismos `text`, `bind` y `dec` que `p`, más `variant`.
@@ -192,6 +261,92 @@ Escape: HTML propio del desarrollador, tal cual.
 | `html` | str | | Código HTML. |
 | `text` | str | | Alternativa a `html`. |
 
+### `list` — *añadido (no es HTML)*
+Repite sus hijos (la **plantilla**) por cada elemento de una lista guardada en un estado. El programa solo cambia la lista: `Ui.set("pistas", [{nombre: "a.mp3", bpm: 124}, …])`.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `id` | str | sí | Identificador; prefijo de los eventos de la plantilla. |
+| `bind` | str | sí | Estado que contiene la lista. |
+| `empty` | str | | Texto que se muestra si la lista está vacía. |
+| `dir` | col / row | | `col` (por defecto) apila los elementos; `row` los pone en fila. |
+| `persist` | bool | | Recuerda la lista (el estado `bind`) entre sesiones. |
+
+- En los textos de la plantilla, `{campo}` es `elemento.campo` (también `{a.b}`), `{}` es el elemento entero (para listas de textos o números) y `{#}` es el número de orden (1, 2…).
+- Un botón de la plantilla con `id="quitar"` manda el evento `lista:quitar` con `{i, item}`: posición (desde 0) y elemento.
+- Los `id` de la plantilla son locales: pueden repetirse en otras partes de la ventana.
+- Dentro de la plantilla valen texto, botones, `img`, `progress`, `alert` y contenedores, pero no campos (`input`, `select`, `textarea`), `canvas`, `plot` ni otra `list`.
+- Para que se redibuje hay que dar una lista **nueva** a `Ui.set` (en JS, no modificar la misma).
+
+```js
+{ t: "list", id: "pistas", bind: "pistas", empty: "Sin pistas", c: [
+  { t: "row", align: "start", c: [
+    { t: "span", text: "{#}. {nombre}", grow: 1 }, { t: "span", text: "{bpm} BPM" },
+    { t: "button", id: "quitar", text: "✕", variant: "text" } ] } ] }
+```
+
+### `dialog`
+Ventana modal encima de todo. Se abre y se cierra con su estado `show`. Esc o un clic fuera la cierran (pone el estado a `false` y, si tiene `id`, manda `id:close`).
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `show` | str | sí | Estado que la abre (`true`) y la cierra (`false`). |
+| `text` | str | | Título. |
+
+Para preguntas sueltas no hace falta un `dialog`: usa `Ui.ask` (ver «Desde el programa»).
+
+### `shortcut` — *añadido (no es HTML)*
+Atajo de teclado. No se ve. Si `emit` es el `id` de un botón, el atajo pulsa el botón (así un conmutador cambia de estado); si no, manda el evento `emit`.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `keys` | str | sí | Teclas: `Space`, `Ctrl+S`, `Shift+ArrowLeft`, `F5`… Varias separadas por comas. `Ctrl` vale también para Cmd en Mac. |
+| `emit` | str | sí | Evento que manda (o botón que pulsa). |
+
+- Nombres: una letra o cifra, `F1`…`F12`, `Space`, `Enter`, `Escape`/`Esc`, `Tab`, `Backspace`, `Delete`/`Supr`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowLeft`/`Left` (y `Right`, `Up`, `Down`).
+- Mientras se escribe en un campo de texto, las teclas sueltas son del campo; las combinaciones con `Ctrl` o `Alt` sí actúan.
+- Al mantener pulsada una tecla solo se repiten las flechas.
+
+### `tabs` — *añadido (no es HTML)*
+Pestañas. Sus hijos son `tab`; el estado con el `id` de `tabs` guarda la pestaña activa (su `value`, o su texto si no tiene). El programa cambia de pestaña con `Ui.set("vista", "ajustes")` y recibe el evento `vista` cuando el usuario la cambia.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `id` | str | sí | Estado y evento de la pestaña activa. |
+| `value` | str | | Pestaña abierta al empezar (por defecto, la primera). |
+| `persist` | bool | | Recuerda la última pestaña abierta. |
+
+```js
+{ t: "tabs", id: "vista", c: [
+  { t: "tab", text: "Mezcla", c: [ … ] },
+  { t: "tab", text: "Ajustes", value: "ajustes", c: [ … ] } ] }
+```
+
+### `tab` — *añadido (no es HTML)*
+Una pestaña; solo va dentro de `tabs`. Sus hijos son el contenido. Con `show` se oculta la pestaña entera.
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `text` | str | sí | Título de la pestaña. |
+| `value` | str | | Valor que toma el estado al abrirla (por defecto, `text`). |
+
+### `table`
+Tabla de datos: cada fila es un elemento de la lista guardada en `bind` (como `list`). Un clic en una fila manda `id:row` con `{i, item}` (`i` = posición en la lista original, aunque esté ordenada).
+
+| Atributo | Tipo | Obl. | Descripción |
+|---|---|---|---|
+| `id` | str | sí | Identificador; el clic llega como `id:row`. |
+| `bind` | str | sí | Estado con la lista de filas (objetos). |
+| `cols` | opts | sí | Columnas `"campo=Título\|campo=Título"` (como `options` de `select`); `campo` puede ser `a.b`. |
+| `sort` | bool | | Ordenar al pulsar una cabecera (otra vez: al revés). Números como números y textos con «2 < 10». |
+| `striped` | bool | | Filas alternas sombreadas. |
+| `empty` | str | | Texto si no hay filas. |
+| `persist` | bool | | Recuerda las filas (el estado `bind`) entre sesiones. |
+
+```js
+{ t: "table", id: "tabla", bind: "pistas", cols: "nombre=Pista|bpm=BPM|dur=Duración", sort: true }
+```
+
 ## Desde el programa
 
 | Acción | Efecto |
@@ -201,6 +356,12 @@ Escape: HTML propio del desarrollador, tal cual.
 | `Ui.push(id, v)` | Añade un valor (o una lista) a una gráfica; se desplaza. |
 | `Ui.every(nombre, ms)` | Temporizador en la página: cada `ms` llega al programa el evento `nombre` (sin datos), sin bloquear el programa. Mínimo 10 ms. |
 | `Ui.cancel(nombre)` | Para ese temporizador. |
+| `Ui.theme("dark"/"light")` | Cambia el tema en marcha (sin argumento devuelve el actual). |
+| `Ui.toast(texto, variante, ms)` | Aviso pasajero abajo a la derecha; `variante` = `success` / `warning` / `error` (opcional); dura `ms` (por defecto 2500). |
+| `Ui.ask(nombre, texto, opciones)` | Pregunta modal; al contestar llega el evento `nombre` con `true`/`false`. Opciones: `{yes: "Sí", no: "No"}` (`no: false` = un solo botón, como un aviso), `{input: "texto inicial", placeholder}` → el evento lleva el texto escrito o `null`. Enter acepta y Esc cancela. |
+| `Ui.persist(clave)` | Recuerda ese estado entre sesiones (ver «Recordar entre sesiones»); si había algo guardado, sustituye al valor actual. Llamado junto a `Ui.build` (antes o justo después), ya está cargado en `ui:ready`. |
+| `Ui.keys({"Space": "play", …})` | Añade atajos en marcha; lo mismo que `shortcut`. |
+| `Ui.attr(id, atributo, valor)` | Cambia un widget ya pintado: `text`, `disabled`, `title`, `hidden`, `class` (`"+clase -otra"`), `style`. |
 
 En C: `ui_set_num`, `ui_set_str`, `ui_set_bool`, `ui_plot_data`, `ui_plot_push`, `ui_every`, `ui_cancel`, `ui_eval` y `ui_close` (se pueden llamar desde otros hilos). En Python `ui.every`/`ui.cancel`; en JS/TS `ui.every`/`ui.cancel`; en PHP `Ui::every`/`Ui::cancel`.
 
