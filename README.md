@@ -71,6 +71,27 @@ spkui.run('<h1 id=n>0</h1><button onclick="spkui_emit(\'mas\',{})">+1</button>',
 ```
 En `*/examples/` hay el mismo contador en cada lenguaje, además de `echo` (canal página↔programa) e `iss_tracker` (datos en vivo sin bloquear la ventana).
 
+## Rust
+```toml
+[dependencies]
+spkui = "0.2"                          # ventana + fetch sin CORS + proc + diálogos…
+# spkui = { version = "0.2", features = ["sql"] }   # + SQLite integrado (sqlOpen/sqlExec/sqlQuery)
+```
+```rust
+fn main() -> Result<(), spkui::Error> {
+    // comando propio: la página lo llama con __spkui.invoke("suma", {a, b})
+    spkui::command("suma", |a| Ok(spkui::json!(a["a"].as_f64().unwrap_or(0.0) + a["b"].as_f64().unwrap_or(0.0))));
+    spkui::run_html(include_str!("app.html"), &spkui::Options {
+        title: "Mi app".into(), width: 900, height: 600,
+        min_size: Some((480, 320)),
+        args: std::env::args().skip(1).collect(),   // → window.__spkui_args en la página
+        ..Default::default()
+    })
+}
+```
+`Options`: `title`, `width`, `height`, `base_dir` (assets y carpeta donde `procOpen` puede ejecutar), `icon`, `min_size`, `position`, `fullscreen`, `frameless`, `transparent`, `always_on_top`, `devtools`, `args`, `data_dir` (bases de la feature `sql`).
+`run_html` bloquea hasta cerrar la ventana y debe llamarse desde el hilo principal. Ver `examples/command.rs`.
+
 ## Dónde busca la librería
 Variable `SPKUI_DLL` → junto al ejecutable/script → `lib/` → `target/release` → en Windows `C:\spork` y `C:\spork_studio`.
 

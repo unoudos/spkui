@@ -227,6 +227,7 @@ pub unsafe extern "C" fn spkui_reply_http(reply: *mut c_void, status: c_int, mim
 pub(crate) fn has_route_handler() -> bool { ROUTE_HANDLER.lock().map(|g| g.is_some()).unwrap_or(false) }
 
 pub(crate) fn host_command(ctx: &str, win: u64, cmd: &str, args: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
+    if let Some(r) = crate::api::run_command(cmd, args) { return Some(r); }   // comandos registrados desde Rust (spkui::command)
     let (cb, user) = CMD_HANDLER.lock().ok().and_then(|g| *g)?;
     let (c_ctx, c_cmd, c_args) = (CString::new(ctx).ok()?, CString::new(cmd).ok()?, CString::new(args.to_string()).ok()?);
     let mut r = CmdReply { ok: false, json: String::new() };

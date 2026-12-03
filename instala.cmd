@@ -30,8 +30,8 @@ echo == Bun (bindings de TS, IDE de Spork y targets kt, rs y python)
 where bun >nul 2>&1
 if errorlevel 1 winget install -e --id Oven-sh.Bun --accept-source-agreements --accept-package-agreements
 
-echo == cargo build --release
-cargo build --release || (echo Fallo al compilar & pause & exit /b 1)
+echo == cargo build --release --features sql
+cargo build --release --features sql || (echo Fallo al compilar & pause & exit /b 1)
 
 echo.
 echo Listo: target\release\spkui.dll

@@ -22,6 +22,7 @@ notify       = "6.1"
 notify-rust  = "4.10"
 arboard      = "3.3"
 reqwest      = { version = "0.12", features = ["blocking"] }
+rusqlite     = { version = "0.31", features = ["bundled"], optional = true }   # feature `sql`
 image        = { version = "0.25", default-features = false, features = ["png", "ico"] }
 # wasmtime eliminado — vive en spork.exe
 
@@ -33,3 +34,4 @@ winapi = { version = "0.3", features = [
 
 [features]
 devtools = []
+sql      = ["dep:rusqlite"]   # sqlOpen/sqlExec/sqlQuery/sqlClose/sqlPing integrados (spkui::Options::data_dir)

@@ -1,3 +1,12 @@
+# Cambios — API de Rust (dic 2026)
+
+- **`spkui::command(nombre, |args| …)`**: comandos propios desde Rust, sin `unsafe` ni callbacks en C. La página los llama con `__spkui.invoke(nombre, args)`.
+  Se consultan antes que el gancho `spkui_set_command_handler`, así que no cambian nada a quien ya lo usa.
+- **`Options`** gana `args` (llegan a la página en `window.__spkui_args`), `icon`, `min_size`, `position`, `fullscreen`, `transparent` y `data_dir`.
+- **Feature `sql`** (opcional, desactivada por defecto): `sqlOpen`, `sqlExec`, `sqlQuery`, `sqlClose` y `sqlPing` integrados con SQLite (`rusqlite`), para apps en Rust que no pasan por `spork.exe`.
+  `spork.exe` sigue poniendo el suyo; la feature solo está pensada para quien usa `spkui` como crate.
+- Ejemplo nuevo: `examples/command.rs`.
+
 # Cambios — spkui reducido a núcleo (dic 2026)
 
 - Desaparecen `spkui.exe`, el CLI, el launcher y el editor. `spkui_open*` / `vspk_open*` salen de la DLL y de todos los bindings.

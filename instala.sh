@@ -42,8 +42,8 @@ fi
 [ -f ts/package.json ] && (cd ts && bun install) || true
 
 # 4) Compilar la librería y el ejecutable
-echo "== cargo build --release"
-cargo build --release
+echo "== cargo build --release --features sql"
+cargo build --release --features sql
 
 EXT=so; [ "$OS" = "Darwin" ] && EXT=dylib
 echo

@@ -21,7 +21,9 @@ mod spkui_ipc;
 pub mod ffi;
 pub mod api;
 pub mod ui;
-pub use api::{close, eval, on_message, run_html, Error, Options};
+pub use api::{close, command, eval, json, on_message, run_html, Error, Options, Value};
+#[cfg(feature = "sql")]
+pub mod sql;
 mod fetchproxy;
 
 /// Construye la configuración de ventana a partir de un JSON ({title,width,height,min_width,min_height,x,y,fullscreen,frameless,
@@ -147,7 +149,6 @@ impl BuildAny for WebViewBuilder<'_> {
     }
 }
 use std::sync::{Arc, Mutex};
-use serde_json::Value;
 
 // ── Configuración de ventana ──────────────────────────────────────────────────
 
@@ -170,6 +171,7 @@ struct WinConfig {
     icon_path:     Option<std::path::PathBuf>, // icono de ventana
     host_ctx:      String,              // identificador que el anfitrión (spork.exe…) recibe en sus callbacks de comandos y rutas
     bridge_port:   Option<u16>,         // puerto local al que se reenvían /cb/* y /events (backend del anfitrión)
+    args:          Vec<String>,         // se entregan a la página como window.__spkui_args
 }
 
 impl Default for WinConfig {
@@ -192,6 +194,7 @@ impl Default for WinConfig {
             icon_path:     None,
             host_ctx:      String::new(),
             bridge_port:   None,
+            args:          Vec::new(),
         }
     }
 }
@@ -933,6 +936,10 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     } else {
         format!("{init_script}\nwindow.__spkui_native_menu_ok = true;\n")
     };
+    // Argumentos que la página recibe en window.__spkui_args (los pone quien carga la librería: Options::args)
+    let init_script = if cfg.args.is_empty() { init_script } else {
+        format!("{init_script}\nwindow.__spkui_args={};\n", serde_json::to_string(&cfg.args).unwrap_or_else(|_| "[]".into()).replace("<", "\\u003c"))
+    };
     // spkui_emit(nombre, datos): la página avisa al programa que carga la librería (spkui_set_message_callback)
     let init_script = format!("{init_script}\nwindow.spkui_emit=function(n,d){{window.ipc.postMessage(JSON.stringify({{cmd:'host',name:String(n),data:(typeof d==='string')?d:JSON.stringify(d)}}));}};window.vspk_emit=window.spkui_emit;\n");
     // fetch() sin CORS: las peticiones a otros orígenes salen por el servidor local (ver fetchproxy.rs)
@@ -943,12 +950,11 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     let _wv2_dir = std::env::var("LOCALAPPDATA")
         .ok()
         .map(|p| std::path::PathBuf::from(p).join("spkui").join("WebView2"));
-    // Bypass CORS y deshabilitar tracking prevention en WebView2.
+    // Sin CORS: lo resuelve el proxy local de fetch (fetchproxy.rs, /__spkui_fetch), no una bandera de Chromium (--disable-web-security está obsoleto).
+    // Solo se desactiva el tracking prevention, que borra el almacenamiento (localStorage) del origen http://127.0.0.1:PUERTO.
     // WebView2 lee WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS al crear el environment.
     #[cfg(target_os = "windows")]
-    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-        "--disable-web-security --allow-running-insecure-content \
-         --disable-features=IsolateOrigins,site-per-process,msEdgeTrackingPrevention");
+    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-features=msEdgeTrackingPrevention");
     let mut web_ctx = wry::WebContext::new(_wv2_dir);
 
     let devtools_enabled = cfg.devtools;

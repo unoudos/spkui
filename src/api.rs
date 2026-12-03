@@ -14,8 +14,11 @@
 //! `eval` y `close` se pueden llamar desde otros hilos o dentro del manejador de mensajes.
 //! Desde la página: `spkui_emit("nombre", datos)` llega a `on_message(|nombre, json| ...)`.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+pub use serde_json::{json, Value};
 
 #[derive(Debug)]
 pub enum Error {
@@ -46,6 +49,18 @@ pub struct Options {
     pub devtools: bool,
     pub frameless: bool,
     pub always_on_top: bool,
+    pub transparent: bool,
+    pub fullscreen: bool,
+    /// Icono de la ventana (.ico/.png). Sin él, el de spkui.
+    pub icon: Option<PathBuf>,
+    /// Tamaño mínimo de la ventana (ancho, alto).
+    pub min_size: Option<(u32, u32)>,
+    /// Posición inicial (x, y). Sin ella, la elige el sistema.
+    pub position: Option<(i32, i32)>,
+    /// Argumentos que recibe la página en `window.__spkui_args` (por ejemplo, los archivos a abrir).
+    pub args: Vec<String>,
+    /// Carpeta de datos de la app (las bases SQLite de la feature `sql`). Por defecto, `base_dir`.
+    pub data_dir: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -58,6 +73,13 @@ impl Default for Options {
             devtools: false,
             frameless: false,
             always_on_top: false,
+            transparent: false,
+            fullscreen: false,
+            icon: None,
+            min_size: None,
+            position: None,
+            args: Vec::new(),
+            data_dir: None,
         }
     }
 }
@@ -89,6 +111,14 @@ pub fn run_html(html: &str, o: &Options) -> Result<(), Error> {
     cfg.devtools = o.devtools;
     cfg.frameless = o.frameless;
     cfg.always_on_top = o.always_on_top;
+    cfg.transparent = o.transparent;
+    cfg.fullscreen = o.fullscreen;
+    cfg.icon_path = o.icon.clone();
+    if let Some((w, h)) = o.min_size { cfg.min_width = w; cfg.min_height = h; }
+    if let Some((x, y)) = o.position { cfg.x = Some(x); cfg.y = Some(y); }
+    cfg.args = o.args.clone();
+    #[cfg(feature = "sql")]
+    crate::sql::init(o.data_dir.clone().or_else(|| o.base_dir.clone()));
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::launch_window(html.to_string(), cfg))) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(e)) => Err(Error::Window(e.to_string())),
@@ -97,4 +127,30 @@ pub fn run_html(html: &str, o: &Options) -> Result<(), Error> {
             Err(Error::Panic)
         }
     }
+}
+
+// ── Comandos propios desde Rust ────────────────────────────────────────────────
+
+type CommandFn = Arc<dyn Fn(&Value) -> Result<Value, String> + Send + Sync>;
+static COMMANDS: Mutex<Option<HashMap<String, CommandFn>>> = Mutex::new(None);
+
+/// Registra un comando que la página llama con `__spkui.invoke("nombre", args)`.
+/// `args` es el JSON que manda la página; devuelve el resultado (JSON) o un mensaje de error.
+/// Se puede llamar antes o después de `run_html`; un comando con el mismo nombre se sustituye.
+///
+/// ```no_run
+/// spkui::command("suma", |a| Ok(spkui::json!(a["a"].as_i64().unwrap_or(0) + a["b"].as_i64().unwrap_or(0))));
+/// ```
+pub fn command<F>(name: &str, f: F)
+where
+    F: Fn(&Value) -> Result<Value, String> + Send + Sync + 'static,
+{
+    if let Ok(mut g) = COMMANDS.lock() {
+        g.get_or_insert_with(HashMap::new).insert(name.to_string(), Arc::new(f));
+    }
+}
+
+pub(crate) fn run_command(name: &str, args: &Value) -> Option<Result<Value, String>> {
+    let f = COMMANDS.lock().ok()?.as_ref()?.get(name)?.clone();
+    Some(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(args))).unwrap_or_else(|_| Err(format!("el comando {name} falló (pánico)"))))
 }
