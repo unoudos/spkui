@@ -91,10 +91,24 @@ pub(crate) fn send_js(js: String) -> c_int {
     send_js_to(if id != 0 { id } else { LAST.load(Ordering::SeqCst) }, js)
 }
 
+/// Despertadores del bucle de eventos de cada ventana: sin ellos, el JS encolado esperaba al siguiente
+/// tick de 20 ms del bucle (los dibujos llegaban a golpes de ~20 ms y las animaciones iban a tirones).
+static WAKERS: Mutex<Vec<(u64, tao::event_loop::EventLoopProxy<()>)>> = Mutex::new(Vec::new());
+
+pub(crate) fn set_waker(id: u64, p: Option<tao::event_loop::EventLoopProxy<()>>) {
+    if let Ok(mut g) = WAKERS.lock() {
+        g.retain(|(i, _)| *i != id);
+        if let Some(p) = p { g.push((id, p)); }
+    }
+}
+
 pub(crate) fn send_js_to(id: u64, js: String) -> c_int {
     match WINDOWS.lock() {
         Ok(g) => match g.iter().find(|(i, _)| *i == id) {
-            Some((_, tx)) => if tx.send(js).is_ok() { 0 } else { -1 },
+            Some((_, tx)) => if tx.send(js).is_ok() {
+                if let Ok(w) = WAKERS.lock() { if let Some((_, p)) = w.iter().find(|(i, _)| *i == id) { let _ = p.send_event(()); } }
+                0
+            } else { -1 },
             None => -1,
         },
         Err(_) => -3,

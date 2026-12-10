@@ -1,5 +1,5 @@
 #:project ../lib/Spkui.csproj
-#:package Spkui@0.2.0-beta.1
+#:package Spkui@0.3.2-beta.1
 
 // Un solo archivo, sin .csproj (.NET 10):   dotnet run contador.cs
 // Para probar con el código de este repositorio en vez del paquete, cambia la línea de arriba por:

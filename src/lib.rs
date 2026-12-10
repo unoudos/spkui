@@ -235,9 +235,14 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
     let listener = bind_estable(&spk_dir);
     let port = listener.local_addr().unwrap().port();
 
+    // Token propio de /proxy (distinto del de la ventana): va escrito en el HTML principal, y el de la ventana
+    // abre además /invoke y los comandos nativos.
+    let proxy_token = fetchproxy::new_token();
+
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue; };
+            let proxy_token = proxy_token.clone();
             let spk_dir   = spk_dir.clone();
             let html      = html.clone();
             let icon_path = icon_path.clone();
@@ -268,6 +273,13 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     return;
                 }
 
+                // /cb/*, /events y las rutas del anfitrión llegan al programa de detrás: solo para la propia app
+                let de_la_app = peticion_propia(&req, port);
+                if bridge_port.is_some() && (path.starts_with("/cb/") || path == "/events") && !de_la_app {
+                    let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                    return;
+                }
+
                 // GET /cb/* → proxy al servidor spkui_bridge del proceso Spork
                 if let Some(bp) = bridge_port {
                     if path.starts_with("/cb/") {
@@ -276,7 +288,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                             Ok((status, ct, body)) => {
                                 let header = format!(
                                     "HTTP/1.1 {} {}\r\nContent-Type: {}\r\n\
-                                     Access-Control-Allow-Origin: *\r\n\
                                      Content-Length: {}\r\n\r\n",
                                     status, status_reason(status), ct, body.len()
                                 );
@@ -287,7 +298,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                                 let body = b"bridge unavailable";
                                 let header = format!(
                                     "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n\
-                                     Access-Control-Allow-Origin: *\r\n\
                                      Content-Length: {}\r\n\r\n",
                                     body.len()
                                 );
@@ -321,14 +331,19 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     return;
                 }
 
-                // GET /proxy?url=https://... → proxy HTTP sin CORS
+                // GET /proxy?t=<token>&url=https://... → proxy HTTP para spk://proxy/ en el HTML principal.
+                // Sin token (o con otro Host: DNS rebinding) otra web podría usarlo para leer la red local.
                 if path == "/proxy" {
-                    let url = full_path
-                        .splitn(2, "?url=")
-                        .nth(1)
-                        .map(|u| u.to_string())
-                        .unwrap_or_default();
-                    let url = urlenc_decode(&url);
+                    let url = full_path.strip_prefix("/proxy?t=")
+                        .and_then(|q| q.strip_prefix(proxy_token.as_str()))
+                        .and_then(|q| q.strip_prefix("&url="));
+                    let url = match url {
+                        Some(u) if host_local(&req, port) => urlenc_decode(u),
+                        _ => {
+                            let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                            return;
+                        }
+                    };
 
                     if url.is_empty() {
                         let body = b"missing url";
@@ -343,7 +358,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                         Ok((status, ct, body)) => {
                             let header = format!(
                                 "HTTP/1.1 {} {}\r\nContent-Type: {}\r\n\
-                                 Access-Control-Allow-Origin: *\r\n\
                                  Content-Length: {}\r\n\r\n",
                                 status, status_reason(status), ct, body.len()
                             );
@@ -354,7 +368,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                             let body = format!("proxy error: {e}").into_bytes();
                             let header = format!(
                                 "HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n\
-                                 Access-Control-Allow-Origin: *\r\n\
                                  Content-Length: {}\r\n\r\n",
                                 body.len()
                             );
@@ -388,12 +401,16 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                 // Rutas del anfitrión (spork.exe…): cualquier petición que el núcleo no atiende se ofrece primero a su
                 // manejador (spkui_set_route_handler). Incluye «/», para que pueda servir una página generada después de abrir.
                 if ffi::has_route_handler() {
+                    if !de_la_app {
+                        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                        return;
+                    }
                     let method = req.split_whitespace().next().unwrap_or("GET").to_string();
                     let body = if method == "POST" || method == "PUT" { read_request_body(&mut stream, &buf[..n]) } else { Vec::new() };
                     if let Some(r) = ffi::host_route(&host_ctx, win_id.load(std::sync::atomic::Ordering::SeqCst), &method, &full_path, &body) {
                         let reason = status_reason(r.status);
                         let header = format!(
-                            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\n\r\n",
+                            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nCache-Control: no-store\r\nContent-Length: {}\r\n\r\n",
                             r.status, reason, r.mime, r.body.len());
                         let _ = stream.write_all(header.as_bytes());
                         let _ = stream.write_all(&r.body);
@@ -401,14 +418,19 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                     }
                 }
 
-                // GET / → HTML principal (reescribir spk://proxy/ → /proxy?url=)
+                // GET / → HTML principal (reescribir spk://proxy/ → /proxy?t=<token>&url=)
                 if path == "/" || path.is_empty() {
+                    // lleva el token de /proxy: solo para este servidor y sin CORS (otra web no puede leerlo)
+                    if !host_local(&req, port) {
+                        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                        return;
+                    }
                     let html_owned = String::from_utf8_lossy(&html).into_owned();
-                    let html_patched = html_owned.replace("spk://proxy/", "/proxy?url=");
+                    let html_patched = html_owned.replace("spk://proxy/", &format!("/proxy?t={proxy_token}&url="));
                     let bytes = html_patched.as_bytes();
                     let header = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\
-                         Access-Control-Allow-Origin: *\r\nContent-Length: {}\r\n\r\n",
+                         Content-Length: {}\r\n\r\n",
                         bytes.len()
                     );
                     let _ = stream.write_all(header.as_bytes());
@@ -419,7 +441,14 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
 
                 // GET /archivo.png etc → servir desde spk_dir (con fallback a icon_path para favicon)
                 let rel = path.trim_start_matches('/');
-                let safe = rel.replace("../", "").replace("..\\", "");
+                // solo dentro de la carpeta de la app y solo para este servidor (Host: evita DNS rebinding)
+                let safe = match ruta_segura(rel) {
+                    Some(r) if host_local(&req, port) => r,
+                    _ => {
+                        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                        return;
+                    }
+                };
                 let file_path_primary = spk_dir.join(&safe);
 
                 // Fallback al icono configurado cuando el navegador pide /favicon.*
@@ -447,8 +476,6 @@ fn start_asset_server(spk_dir: std::path::PathBuf, html: Arc<Vec<u8>>, bridge_po
                         );
                         let header = format!(
                             "HTTP/1.1 200 OK\r\nContent-Type: {}\r\n\
-                             Access-Control-Allow-Origin: *\r\n\
-                             Cross-Origin-Resource-Policy: cross-origin\r\n\
                              Content-Length: {}\r\n\r\n",
                             mime, bytes.len()
                         );
@@ -489,6 +516,40 @@ pub(crate) fn read_request_body(stream: &mut std::net::TcpStream, head: &[u8]) -
         match stream.read(&mut tmp) { Ok(0) | Err(_) => break, Ok(n) => body.extend_from_slice(&tmp[..n]) }
     }
     body
+}
+
+/// Ruta pedida → ruta relativa dentro de la carpeta de la app; None si intenta salir de ella.
+/// Se mira componente a componente (con «/» y «\\»): nada de «..», unidades «C:» ni rutas absolutas o UNC.
+fn ruta_segura(rel: &str) -> Option<String> {
+    let mut partes = Vec::new();
+    for p in rel.split(|c| c == '/' || c == '\\') {
+        if p.is_empty() || p == "." { continue; }
+        // Windows recorta puntos y espacios finales: «.. » o «...» no son nombres válidos
+        if p.contains(':') || p.trim_end_matches(|c| c == '.' || c == ' ').is_empty() { return None; }
+        partes.push(p);
+    }
+    // separador del sistema: con rutas \\?\C:\… Windows no acepta «/»
+    Some(partes.join(std::path::MAIN_SEPARATOR_STR))
+}
+
+/// ¿La petición es de la propia app? Host de este servidor y, si el navegador los manda, `Origin` propio y
+/// `Sec-Fetch-Site` same-origin/none. Quitar CORS no basta: otra web podría lanzar un POST aunque no lea la respuesta.
+fn peticion_propia(req: &str, port: u16) -> bool {
+    let cab = |nombre: &str| req.lines().skip(1).take_while(|l| !l.is_empty())
+        .filter_map(|l| l.split_once(':'))
+        .find(|(k, _)| k.eq_ignore_ascii_case(nombre))
+        .map(|(_, v)| v.trim());
+    host_local(req, port)
+        && cab("origin").map_or(true, |o| o == format!("http://127.0.0.1:{port}") || o == format!("http://localhost:{port}"))
+        && cab("sec-fetch-site").map_or(true, |s| s == "same-origin" || s == "none")
+}
+
+/// ¿La petición va dirigida a este servidor? (cabecera Host: 127.0.0.1:puerto o localhost:puerto)
+fn host_local(req: &str, port: u16) -> bool {
+    req.lines().skip(1).take_while(|l| !l.is_empty())
+        .filter_map(|l| l.split_once(':'))
+        .find(|(k, _)| k.eq_ignore_ascii_case("host"))
+        .map_or(false, |(_, v)| v.trim() == format!("127.0.0.1:{port}") || v.trim() == format!("localhost:{port}"))
 }
 
 fn urlenc_decode(s: &str) -> String {
@@ -865,6 +926,7 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     let menu_tx_ipc   = menu_tx.clone();
     let proxy         = event_loop.create_proxy();
     let proxy_ipc     = proxy.clone();
+    ffi::set_waker(win_id, Some(proxy.clone()));   // spkui_eval() despierta el bucle al instante
     let eval_tx_ipc   = eval_tx.clone();
 
     let watchers: Arc<Mutex<std::collections::HashMap<u64, notify::RecommendedWatcher>>>
@@ -1126,6 +1188,7 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     // El anfitrión libera lo suyo (puertos serie abiertos, bases de datos…) de esta ventana.
     ffi::host_closed(&host_ctx, win_id);
     // Como librería la ventana debe devolver el control a quien la llamó (run() nunca vuelve).
+    ffi::set_waker(win_id, None);
     ffi::set_eval(None);
     Ok(())
 }

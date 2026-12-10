@@ -14,7 +14,7 @@ Spkui.Run("<button onclick=\"spkui_emit('clic', {})\">Pulsa</button>", "Demo", 4
 ## Un solo archivo (.NET 10)
 
 ```csharp
-#:package Spkui@0.2.0-beta.1
+#:package Spkui@0.3.2-beta.1
 Spkui.OnMessage((name, data) => Spkui.Eval("document.title = 'recibido'"));
 Spkui.Run("<button onclick=\"spkui_emit('clic', {})\">Pulsa</button>", "Demo", 400, 300);
 ```

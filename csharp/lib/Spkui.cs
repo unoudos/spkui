@@ -53,7 +53,7 @@ public static class Spkui
     }
 
     /// <summary>Versión de la librería nativa que se descarga (tag vX de la release de GitHub).</summary>
-    public const string LibVersion = "0.2.0-beta.1";
+    public const string LibVersion = "0.3.2-beta.1";
 
     /// <summary>Descarga la librería de la release de GitHub de esta versión (verifica SHA256) a la caché del usuario.</summary>
     private static string Download(string file)

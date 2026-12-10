@@ -8,7 +8,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <PackageId>Spkui</PackageId>
     <AssemblyName>SpkuiNet</AssemblyName><!-- no puede llamarse Spkui: en Windows chocaría con spkui.dll (la librería nativa) -->
-    <Version>0.2.0-beta.1</Version>
+    <Version>0.3.2-beta.1</Version>
     <Authors>Victor (@uno_u_dos)</Authors>
     <Description>Ventanas de escritorio con HTML/CSS/JS desde C# (WebView nativo, sin Electron). Descarga la librería nativa de la release de GitHub al primer uso.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

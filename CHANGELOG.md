@@ -1,3 +1,19 @@
+# Cambios — 0.3.2-beta.1: rutas del anfitrión solo para la app (dic 2026)
+
+- Seguridad: las rutas de `spkui_set_route_handler`, `/cb/*` y `/events` ya no mandan `Access-Control-Allow-Origin: *` (salvo la cabecera que traiga el propio flujo de `/events`) y responden 403 si la petición no es de la propia app: `Host` local y, cuando vienen, `Origin` propio y `Sec-Fetch-Site` `same-origin` o `none`.
+- Esto incluye una redirección desde otra web de vuelta al servidor local (por ejemplo, un retorno de OAuth en la misma ventana): ahora recibe 403.
+
+# Cambios — 0.3.1-beta.1: seguridad de los archivos de la app (dic 2026)
+
+- Seguridad: una ruta como `/....//x` se saltaba el filtro de `../` y leía archivos de fuera de la carpeta de la app. Ahora se rechazan (403) `..`, unidades (`C:`) y componentes formados solo por puntos o espacios.
+- Los archivos de la app ya no se sirven con `Access-Control-Allow-Origin: *` ni `Cross-Origin-Resource-Policy: cross-origin`, y exigen `Host` `127.0.0.1` o `localhost`.
+
+# Cambios — 0.3.0-beta.1: seguridad de /proxy (dic 2026)
+
+- Seguridad: `/proxy?url=` no pedía token y respondía con CORS `*`; otra web que acertara el puerto podía usar spkui para hacer peticiones (también a la red local) y leer la respuesta. Ahora exige `/proxy?t=<token>&url=` (token propio, distinto del de la ventana) y que `Host` sea `127.0.0.1` o `localhost`, y ya no manda `Access-Control-Allow-Origin`.
+- El HTML principal (`/`) lleva ese token al reescribir `spk://proxy/`: solo se sirve a este `Host` y sin CORS.
+- Quien escribiera `/proxy?url=` a mano debe usar `spk://proxy/` en el HTML principal.
+
 # Cambios — API de Rust (dic 2026)
 
 - **`spkui::command(nombre, |args| …)`**: comandos propios desde Rust, sin `unsafe` ni callbacks en C. La página los llama con `__spkui.invoke(nombre, args)`.

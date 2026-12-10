@@ -15,7 +15,7 @@ import (
 )
 
 // LibVersion es la versión de la librería nativa que se descarga (tag vX de la release de GitHub).
-const LibVersion = "0.2.0-beta.1"
+const LibVersion = "0.3.2-beta.1"
 
 // downloadLib baja la librería de la release de GitHub de esta versión, verifica su SHA256 y la deja en la
 // caché del usuario (SPKUI_HOME, %LOCALAPPDATA%\spkui o ~/.cache/spkui). SPKUI_RELEASE_URL permite un espejo propio.

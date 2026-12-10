@@ -25,3 +25,6 @@ c/ui/demo_ui_debug
 csharp/**/bin/
 csharp/**/obj/
 csharp/ejemplo-un-archivo/**/*_net/
+
+# copias de seguridad locales
+_bak_*/

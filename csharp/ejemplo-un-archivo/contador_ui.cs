@@ -1,7 +1,7 @@
 #:project ../lib/Spkui.csproj
 #:property OutputType=WinExe
 // Contador con widgets, sin escribir HTML (.NET 10):   dotnet run contador_ui.cs
-// Cuando el paquete esté en NuGet, cambia la línea de arriba por:   #:package Spkui@0.2.0-beta.1
+// Cuando el paquete esté en NuGet, cambia la línea de arriba por:   #:package Spkui@0.3.2-beta.1
 int n = 0;
 Ui.Window("Contador (C#)", 360, 260);
 Ui.H1("Contador", new { style = "text-align:center" });

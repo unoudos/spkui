@@ -103,7 +103,7 @@ fn find_lib() !string {
 }
 
 // lib_version es la versión de la librería nativa que se descarga (tag vX de la release de GitHub).
-pub const lib_version = '0.2.0-beta.1'
+pub const lib_version = '0.3.2-beta.1'
 
 // download_lib baja la librería de la release de GitHub de esta versión, verifica su SHA256 y la deja en la caché del usuario.
 fn download_lib(name string) !string {

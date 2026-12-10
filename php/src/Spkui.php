@@ -25,7 +25,7 @@ final class Spkui
 {
     public const DEVTOOLS = 1, FRAMELESS = 2, ALWAYS_ON_TOP = 4, NO_DMABUF = 8;   // NO_DMABUF: solo Linux
 
-    public const VERSION = '0.2.0-beta.1';   // versión de la librería nativa que se descarga (tag vX de la release)
+    public const VERSION = '0.3.2-beta.1';   // versión de la librería nativa que se descarga (tag vX de la release)
 
     private static ?FFI $ffi = null;
     private static $callback = null;   // el closure tiene que seguir vivo mientras la librería pueda llamarlo
