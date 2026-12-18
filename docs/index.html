@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spkui — ventanas de escritorio con HTML/CSS/JS desde cualquier lenguaje</title>
+<meta name="description" content="spkui: una librería nativa (dll/.so/.dylib) que abre ventanas con HTML/CSS/JS usando el WebView del sistema, sin Electron. Python, TypeScript, Julia, C, C++, Java, Rust y Spork-Basic.">
+<style>
+:root{--bg:#0f1115;--card:#171a21;--fg:#e6e8ee;--mut:#9aa3b2;--ac:#5eead4;--ac2:#818cf8;--bd:#262b36}
+@media(prefers-color-scheme:light){:root{--bg:#f7f8fa;--card:#fff;--fg:#14171f;--mut:#566074;--ac:#0d9488;--ac2:#4f46e5;--bd:#e3e6ec}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,Segoe UI,Roboto,sans-serif}
+a{color:var(--ac2)}code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.9em}
+pre{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;overflow:auto}
+:not(pre)>code{background:var(--card);border:1px solid var(--bd);border-radius:5px;padding:1px 6px}
+header.nav{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);z-index:5}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.nav .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.nav b{font-size:1.1rem;margin-right:auto}.nav a{color:var(--mut);text-decoration:none;font-size:.95rem}.nav a:hover{color:var(--fg)}
+.hero{padding:72px 0 40px;text-align:center}
+.hero h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.1;margin:0 0 16px;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mut);max-width:640px;margin:0 auto 26px;font-size:1.15rem}
+.btn{display:inline-block;padding:10px 20px;border-radius:9px;text-decoration:none;font-weight:600;margin:4px}
+.btn.p{background:var(--ac);color:#04201c}.btn.s{border:1px solid var(--bd);color:var(--fg)}
+.badge{display:inline-block;font-size:.8rem;border:1px solid var(--bd);border-radius:99px;padding:2px 12px;color:var(--mut);margin-bottom:18px}
+section{padding:36px 0}h2{font-size:1.6rem;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px}
+.card h3{margin:0 0 6px;font-size:1.05rem}.card p{margin:0;color:var(--mut);font-size:.95rem}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--bd);font-size:.93rem}th{color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{background:var(--card);color:var(--mut);border:1px solid var(--bd);border-radius:8px;padding:6px 14px;cursor:pointer;font:inherit}
+.tabs button.on{color:var(--fg);border-color:var(--ac)}
+.pane{display:none}.pane.on{display:block}
+footer{border-top:1px solid var(--bd);padding:28px 0;color:var(--mut);font-size:.9rem;text-align:center}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+<b>spkui</b><a href="#que">Qué es</a><a href="#instalar">Instalar</a><a href="#ejemplo">Ejemplo</a><a href="#api">API</a>
+<a href="https://github.com/unoudos/spkui">GitHub</a>
+</div></header>
+
+<main class="wrap">
+<div class="hero">
+<span class="badge">Beta 0.3.2-beta.1 · MIT</span>
+<h1>Ventanas de escritorio con HTML, CSS y JS. Desde cualquier lenguaje.</h1>
+<p>Una librería nativa que usa el WebView del sistema. Sin Electron, sin navegador incluido: una DLL y cinco funciones.</p>
+<a class="btn p" href="#instalar">Empezar</a><a class="btn s" href="https://github.com/unoudos/spkui/releases">Descargas</a>
+</div>
+
+<section id="que">
+<h2>Qué es</h2>
+<div class="grid">
+<div class="card"><h3>WebView del sistema</h3><p>WebView2 en Windows, WebKitGTK en Linux y WKWebView en macOS. La app pesa lo que pesa tu código.</p></div>
+<div class="card"><h3>fetch sin CORS</h3><p>La página puede leer cualquier API directamente, a través de un proxy local protegido con token.</p></div>
+<div class="card"><h3>Mismas 5 funciones</h3><p><code>run_html</code>, <code>eval</code>, <code>close</code>, <code>set_message_callback</code> y <code>version</code> en todos los lenguajes.</p></div>
+<div class="card"><h3>Página ↔ programa</h3><p>La página llama con <code>spkui_emit(nombre, datos)</code>; el programa responde ejecutando JS con <code>eval</code>, desde cualquier hilo.</p></div>
+</div>
+</section>
+
+<section id="instalar">
+<h2>Instalar</h2>
+<p>La librería nativa se publica en cada release de GitHub con su <code>SHA256SUMS</code>. Los paquetes la descargan solos la primera vez y verifican el hash.</p>
+<table>
+<tr><th>Lenguaje</th><th>Instalar</th><th>Uso</th></tr>
+<tr><td>Python</td><td><code>pip install spkui</code></td><td><code>import spkui</code></td></tr>
+<tr><td>TypeScript / Bun / Node</td><td><code>bun add spkui</code> · <code>npm i spkui</code></td><td><code>import { run } from "spkui"</code></td></tr>
+<tr><td>Rust</td><td><code>cargo add spkui</code></td><td><code>spkui::run_html(...)</code></td></tr>
+<tr><td>Julia</td><td><code>Pkg.add(url="https://github.com/unoudos/spkui", subdir="julia")</code></td><td><code>using Spkui</code></td></tr>
+<tr><td>Java</td><td>copiar <code>Spkui.java</code> (necesita JNA)</td><td><code>Spkui.run(...)</code></td></tr>
+<tr><td>C++</td><td>copiar <code>cpp/spkui.hpp</code></td><td><code>#include "spkui.hpp"</code></td></tr>
+<tr><td>C</td><td><code>c/ui/spkui_dll.h</code></td><td><code>spkui_run_html(...)</code></td></tr>
+<tr><td>Spork-Basic</td><td>incluida en <code>spk</code></td><td><code>import ui</code></td></tr>
+</table>
+<p style="color:var(--mut);font-size:.9rem">Variables: <code>SPKUI_DLL=ruta</code> usa una librería local · <code>SPKUI_NO_DOWNLOAD=1</code> desactiva la descarga · <code>SPKUI_RELEASE_URL=</code> usa un espejo propio.</p>
+</section>
+
+<section id="ejemplo">
+<h2>Un contador en pocas líneas</h2>
+<div class="tabs" id="tabs"><button class="on" data-t="py">Python</button><button data-t="rs">Rust</button></div>
+<div class="pane on" id="py"><pre><code>import spkui
+n = 0
+def on_msg(nombre, datos):
+    global n
+    n = n + 1 if nombre == "mas" else 0
+    spkui.eval(f"document.getElementById('n').textContent = {n}")
+spkui.on_message(on_msg)
+spkui.run('&lt;h1 id=n&gt;0&lt;/h1&gt;&lt;button onclick="spkui_emit(\'mas\',{})"&gt;+1&lt;/button&gt;', "Contador", 360, 260)</code></pre></div>
+<div class="pane" id="rs"><pre><code>fn main() -&gt; Result&lt;(), spkui::Error&gt; {
+    // la página lo llama con __spkui.invoke("suma", {a, b})
+    spkui::command("suma", |a| Ok(spkui::json!(
+        a["a"].as_f64().unwrap_or(0.0) + a["b"].as_f64().unwrap_or(0.0))));
+    spkui::run_html(include_str!("app.html"), &amp;spkui::Options {
+        title: "Mi app".into(), width: 900, height: 600,
+        ..Default::default()
+    })
+}</code></pre></div>
+<p>En <code>*/examples/</code> del repositorio está el mismo contador en cada lenguaje, además de <code>echo</code> e <code>iss_tracker</code>.</p>
+</section>
+
+<section id="api">
+<h2>API de la DLL</h2>
+<pre><code>int  spkui_run_html(const char* html, const char* title, uint32_t w, uint32_t h,
+                    const char* base_dir, uint32_t flags);   // bloquea hasta cerrar
+int  spkui_eval(const char* js);                             // JS en la página, desde cualquier hilo
+int  spkui_close(void);
+void spkui_set_message_callback(void (*cb)(const char* nombre, const char* datos, void* user), void* user);
+const char* spkui_version(void);</code></pre>
+<p><code>flags</code>: <code>1</code> devtools · <code>2</code> sin bordes · <code>4</code> siempre encima · <code>8</code> (Linux) <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code>.</p>
+<p>Para anfitriones como <code>spork.exe</code> existen además <code>spkui_run_window</code> y los ganchos de comandos, rutas y cierre. Más detalle en el <a href="https://github.com/unoudos/spkui#readme">README</a> y el <a href="https://github.com/unoudos/spkui/blob/main/CHANGELOG.md">CHANGELOG</a>.</p>
+</section>
+
+<section>
+<h2>Compilar</h2>
+<pre><code>cargo build --release   # → target/release/spkui.dll (Linux: libspkui.so · macOS: libspkui.dylib)</code></pre>
+<p>Linux: <code>./build-linux.sh</code>. CI para Windows, Ubuntu 22.04/24.04 y macOS en <code>.github/workflows</code>.</p>
+</section>
+</main>
+
+<footer><div class="wrap">spkui · MIT · Victor (<a href="https://github.com/unoudos">@uno_u_dos</a>) · <a href="https://github.com/unoudos/spkui/issues">Avisar de un error</a><br>Dependencias de terceros y sus licencias en <a href="https://github.com/unoudos/spkui/blob/main/THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a></div></footer>
+
+<script>
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button,.pane').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on');document.getElementById(b.dataset.t).classList.add('on');
+});
+</script>
+</body>
+</html>
