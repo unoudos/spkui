@@ -59,8 +59,6 @@ pub struct Options {
     pub position: Option<(i32, i32)>,
     /// Argumentos que recibe la página en `window.__spkui_args` (por ejemplo, los archivos a abrir).
     pub args: Vec<String>,
-    /// Carpeta de datos de la app (las bases SQLite de la feature `sql`). Por defecto, `base_dir`.
-    pub data_dir: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -79,7 +77,6 @@ impl Default for Options {
             min_size: None,
             position: None,
             args: Vec::new(),
-            data_dir: None,
         }
     }
 }
@@ -117,8 +114,6 @@ pub fn run_html(html: &str, o: &Options) -> Result<(), Error> {
     if let Some((w, h)) = o.min_size { cfg.min_width = w; cfg.min_height = h; }
     if let Some((x, y)) = o.position { cfg.x = Some(x); cfg.y = Some(y); }
     cfg.args = o.args.clone();
-    #[cfg(feature = "sql")]
-    crate::sql::init(o.data_dir.clone().or_else(|| o.base_dir.clone()));
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::launch_window(html.to_string(), cfg))) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(e)) => Err(Error::Window(e.to_string())),

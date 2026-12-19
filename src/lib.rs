@@ -22,8 +22,6 @@ pub mod ffi;
 pub mod api;
 pub mod ui;
 pub use api::{close, command, eval, json, on_message, run_html, Error, Options, Value};
-#[cfg(feature = "sql")]
-pub mod sql;
 mod fetchproxy;
 
 /// Construye la configuración de ventana a partir de un JSON ({title,width,height,min_width,min_height,x,y,fullscreen,frameless,
@@ -723,16 +721,6 @@ window.__spkui = {{
     readDir:   function(path)                {{ return __spkui.invoke('readDir',   {{ path: path }}); }},
     emit:      function(event, payload)      {{ return __spkui.invoke('emit',      {{ event: event, payload: payload }}); }},
 
-    // SQLite (una base por nombre, en la carpeta de datos de la app). Una sentencia por llamada.
-    // params: null | número | texto | bool | {{ $blob: base64 }}
-    sql: {{
-        open:  function(name)             {{ return __spkui.invoke('sqlOpen',  {{ name: name }}); }},
-        exec:  function(db, sql, params)  {{ return __spkui.invoke('sqlExec',  {{ db: db, sql: sql, params: params || [] }}); }},
-        query: function(db, sql, params)  {{ return __spkui.invoke('sqlQuery', {{ db: db, sql: sql, params: params || [] }}); }},
-        close: function(db)               {{ return __spkui.invoke('sqlClose', {{ db: db }}); }},
-        ping:  function()                 {{ return __spkui.invoke('sqlPing',  {{}}); }}
-    }},
-
     // watch: push desde Rust — sigue usando postMessage porque es un evento async
     // que Rust emite cuando el archivo cambia, no una respuesta a una petición.
     watch: function(path, cb) {{
@@ -893,6 +881,9 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
 
     let win_icon = cfg.icon_path.as_ref().and_then(|p| load_icon(p)).or_else(default_icon);   // sin icono propio → el ⚡ de spkui
     if let Some(icon) = win_icon {
+        // Windows: el botón de la barra de tareas usa el icono "grande"; sin esto sale el del .exe (el ⚡ de spk)
+        #[cfg(windows)]
+        { use tao::platform::windows::WindowBuilderExtWindows; wb = wb.with_taskbar_icon(Some(icon.clone())); }
         wb = wb.with_window_icon(Some(icon));
     }
 

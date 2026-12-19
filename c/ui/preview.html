@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>preview ui.js</title>
+<link rel=stylesheet href="spork.min.css"><body><div id=app></div>
+<script src="spork.min.js"></script><script src="ui.js"></script>
+<script>
+function pista(l,o){return {t:"col",c:[
+ {t:"row",align:"start",c:[{t:"h3",text:l},{t:"button",id:"load"+l,text:"Cargar...",variant:"outlined"},{t:"span",text:"— sin pista —"},{t:"spacer"},
+   {t:"button",id:"d"+l,text:"÷2",variant:"outlined",size:"sm"},{t:"button",id:"x"+l,text:"×2",variant:"outlined",size:"sm"},
+   {t:"button",id:"ig"+l,text:"Igualar",variant:"filled"},{t:"button",id:"sf"+l,text:"Solo fase",variant:"filled"}]},
+ {t:"row",align:"start",c:[{t:"span",text:"Tempo"},{t:"input",id:"t"+l,type:"range",min:-50,max:50,value:0},{t:"button",id:"z"+l,text:"0",variant:"outlined",size:"sm"},
+   {t:"span",text:"Vol"},{t:"input",id:"v"+l,type:"range",min:0,max:100,value:80},{t:"input",id:"m"+l,type:"checkbox",text:"Mute"}]},
+ {t:"canvas",id:"w"+l,height:110}]}}
+Ui.build({theme:new URLSearchParams(location.search).get("t")||"dark",c:[
+ {t:"row",align:"start",c:[{t:"h2",text:"Spork Mix"},{t:"button",id:"p0",text:"⏮",variant:"outlined"},{t:"button",id:"p1",text:"▶",variant:"filled"},{t:"button",id:"p2",text:"■",variant:"outlined"},
+  {t:"span",text:"0:22.69"},{t:"spacer"},{t:"button",id:"zm",text:"–",variant:"outlined"},{t:"button",id:"zp",text:"+",variant:"outlined"},{t:"button",id:"va",text:"Ver todo",variant:"text"},
+  {t:"button",id:"l",text:"◀",variant:"outlined"},{t:"button",id:"r",text:"▶",variant:"outlined"},{t:"span",text:"A"},{t:"input",id:"mix",type:"range",min:0,max:100,value:50},{t:"span",text:"B"}]},
+ pista("A"),pista("B"),
+ {t:"row",c:[{t:"input",id:"txt",type:"text",placeholder:"texto"},{t:"input",id:"num",type:"number",value:5},{t:"select",id:"sel",options:[["a","a beat"],["b","a compás"]]},{t:"button",id:"d1",text:"Eliminar",variant:"danger"}]},
+ {t:"p",text:"Arrastra una onda para alinearla · clic en la onda o la regla mueve el cursor"}]});
+</script>

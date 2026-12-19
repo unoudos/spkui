@@ -1,8 +1,8 @@
 # spkui-ui — nombres de widgets (comunes a todos los lenguajes)
 
-Capa declarativa sobre `spkui.dll`: el programa (C, Python, PHP, JS, Go, V…) describe la ventana con **nombres y atributos de HTML**, sin escribir HTML, y `ui.js` la pinta con `spork.css`. El vocabulario está definido una sola vez, en `SCHEMA` de `ui.js`; este documento lo refleja y `check_ui.js` comprueba que coinciden.
+Capa declarativa sobre `spkui.dll`: el programa (C, Python, JS, Julia…) describe la ventana con **nombres y atributos de HTML**, sin escribir HTML, y `ui.js` la pinta con `spork.css`. El vocabulario está definido una sola vez, en `SCHEMA` de `ui.js`; este documento lo refleja y `check_ui.js` comprueba que coinciden.
 
-Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **JS/TS** (`spkui/ui`), **PHP** (`Spkui\Ui`), **C#** (`Ui`) y **C++** (`spkui_ui.hpp`) hechos, **V** (`spkui.ui`), **Julia** (`Ui.jl`) y **Go** (`spkui/ui`) hechos. Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
+Estado de la implementación: **C** (`spkui_ui.h`), **Python** (`spkui.ui`), **JS/TS** (`spkui/ui`), y **C++** (`spkui_ui.hpp`) hechos, y también **Julia** (`Ui.jl`). Todos usan estos nombres (ver «Convención por lenguaje»). **Spork** tiene el bloque `window { … }` (ver «Spork»).
 
 ## Dos modos (conviven)
 
@@ -40,10 +40,9 @@ En JS: `Ui.build({ theme: "dark", layout: "wide", c: [...] })`.
 
 ### Recordar entre sesiones (`persist`)
 `persist: true` en `input`, `select`, `textarea`, un botón `toggle`, `tabs`, `list` o `table` guarda su valor y lo recupera al abrir la ventana. Para cualquier otro estado: `Ui.persist("clave")`.
-- **Con spkui** (escritorio compilado con `--features sql`, y Android) se guarda en **SQLite**: archivo `ui.db` en la carpeta de datos de la app, tabla `ui (app, clave, valor)` con el valor en JSON. Se puede abrir con DB Browser, copiar o leer desde el programa.
-- **Sin SQLite** (navegador normal, o una dll sin `sql`) se guarda en el `localStorage` del navegador: unos 5 MB y se pierde si se borran los datos del navegador. Al pasar a SQLite, lo que hubiera en `localStorage` se copia solo.
+- Se guarda en el `localStorage` de la ventana: unos 5 MB, y se pierde si se borran los datos del navegador (en Android, spkui-android usa SQLite).
 - Si el árbol usa `persist`, la ventana se pinta después de leer lo guardado (unos milisegundos): espera a `ui:ready` antes de llamar a `Ui.set`.
-- Es para estado de la interfaz y listas pequeñas. Para datos de verdad (búsquedas, relaciones, miles de filas) usa `__spkui.sql` directamente o tu programa.
+- Es para estado de la interfaz y listas pequeñas. Para datos de verdad (búsquedas, relaciones, miles de filas) usa tu programa (en spk, el módulo `sql`).
 
 ## Atributos comunes
 
@@ -67,15 +66,12 @@ Admiten hijos. En cada lenguaje se escriben como un **bloque** del propio lengua
 | C | `UI_ROW { ui_button("a", "A"); }` (macros `UI_DIV`, `UI_ROW`, `UI_COL`, `UI_CARD`, `UI_BOX(tag, attrs)`; también `ui_row()` … `ui_end()`) |
 | Python | `with ui.row(): …` |
 | Julia | `row() do … end` |
-| Go | `ui.Row(func() { … })` (con atributos: `ui.RowA(ui.A{…}, func() { … })`) |
 | Spork | `row { … }` |
-| JS / TS, PHP, Go | `ui.row(() => { … })` (función anónima) |
+| JS / TS | `ui.row(() => { … })` (función anónima) |
 | C++ | `ui::row([]{ … });` (con atributos: `ui::row({{"align","start"}}, []{ … });`) |
-| C# | `Ui.Row(() => { … });` (con atributos: `Ui.Row(new { align = "start" }, () => { … });`) |
 | Java | `Ui.row(() -> { … });` (con atributos al final: `Ui.row(() -> { … }, "align", "start");`) · `dev.spkui.Ui` |
 | Kotlin | `Ui.row({ … })` (misma clase Java; con atributos: `Ui.row({ … }, "align", "start")`) |
 | Rust | `ui::row(&[], || { … });` (con atributos: `&[("align", ui::json!("start"))]`) · `spkui::ui` |
-| V | `u.row()` … `u.end()` (sin bloque: las funciones anónimas de V no capturan variables sin lista) |
 
 En C no se puede salir de un bloque con `break`, `return` ni `goto`: se saltaría el cierre.
 
@@ -163,7 +159,7 @@ Campo de entrada. Crea el estado `id`. Evento: `{"v": valor}` (número, texto o 
 | `multiple` | bool | | `file`: permite elegir varios; el evento lleva una lista. |
 | `persist` | bool | | Recuerda el valor entre sesiones (ver «Recordar entre sesiones»). |
 
-**`type=file`**: el estado `id` guarda el nombre del archivo (sirve para `bind`). El evento depende de dónde corre el programa: con `Ui.on(id, fn)` (programa dentro de la página, Spork/JS) llega el objeto `File` del navegador, listo para leer; un programa de fuera (C, Python, Go…) recibe `{"v": {"name", "size", "type", "path"}}` (`path` solo si la ventana lo conoce).
+**`type=file`**: el estado `id` guarda el nombre del archivo (sirve para `bind`). El evento depende de dónde corre el programa: con `Ui.on(id, fn)` (programa dentro de la página, Spork/JS) llega el objeto `File` del navegador, listo para leer; un programa de fuera (C, Python…) recibe `{"v": {"name", "size", "type", "path"}}` (`path` solo si la ventana lo conoce).
 
 ### `textarea`
 Texto de varias líneas. Crea el estado `id`. Evento: `{"v": "texto"}`.
@@ -363,9 +359,9 @@ Tabla de datos: cada fila es un elemento de la lista guardada en `bind` (como `l
 | `Ui.keys({"Space": "play", …})` | Añade atajos en marcha; lo mismo que `shortcut`. |
 | `Ui.attr(id, atributo, valor)` | Cambia un widget ya pintado: `text`, `disabled`, `title`, `hidden`, `class` (`"+clase -otra"`), `style`. |
 
-En C: `ui_set_num`, `ui_set_str`, `ui_set_bool`, `ui_plot_data`, `ui_plot_push`, `ui_every`, `ui_cancel`, `ui_eval` y `ui_close` (se pueden llamar desde otros hilos). En Python `ui.every`/`ui.cancel`; en JS/TS `ui.every`/`ui.cancel`; en PHP `Ui::every`/`Ui::cancel`.
+En C: `ui_set_num`, `ui_set_str`, `ui_set_bool`, `ui_plot_data`, `ui_plot_push`, `ui_every`, `ui_cancel`, `ui_eval` y `ui_close` (se pueden llamar desde otros hilos). En Python `ui.every`/`ui.cancel`; en JS/TS `ui.every`/`ui.cancel`.
 
-Para animaciones (barridos, relojes, simulaciones) usa `every`: en Python, Bun y PHP el bucle de la ventana bloquea el hilo y un `setInterval`/`sleep` del programa no correría.
+Para animaciones (barridos, relojes, simulaciones) usa `every`: en Python y Bun el bucle de la ventana bloquea el hilo y un `setInterval`/`sleep` del programa no correría.
 
 ## Convención por lenguaje
 
@@ -375,12 +371,9 @@ Los nombres de etiquetas y atributos son **los mismos**; solo cambia cómo se es
 |---|---|---|
 | C | hecho | `ui_tag("input", "id=freq type=range min=430 max=440", NULL);` |
 | Python | hecho | `ui.tag("input", id="freq", type="range", min=430, max=440)` (o el atajo `ui.slider("freq", 430, 440)`; `class_` en vez de `class`) |
-| PHP | hecho | `Ui::input(['id' => 'freq', 'type' => 'range', 'min' => 430, 'max' => 440]);` (o `Ui::slider('freq', 430, 440)`; `Ui::plotData`, `Ui::push`) |
 | JS / TS | hecho | `ui.input({ id: "freq", type: "range", min: 430, max: 440 })` (o el atajo `ui.slider("freq", 430, 440)`; `ui.plotData`, `ui.push`) |
-| Go | hecho | `ui.Input(ui.A{"id": "freq", "type": "range", "min": 430, "max": 440})` (o el atajo `ui.Slider("freq", 430, 440, 433.9, 0.1)`; `ui.On`, `ui.OnClick`, `ui.PlotData`, `ui.Push`) |
 | Julia | hecho | `tag("input"; id = "freq", type = "range", min = 430, max = 440)` (o `slider("freq", 430, 440; value = 433.9)`; `bind_text` en vez de `bind`, `run_ui`/`eval_js`/`close_window` para no chocar con Base; `class_`)  |
 | Spork | hecho | `slider "freq", 430, 440, value: 433.9, step: 0.1` dentro de `window "T", 520, 680 { … }` (ver «Spork») |
-| V | hecho | `u.tag('input', 'id=freq type=range min=430 max=440', '')` (o el atajo `u.slider('freq', 430, 440, 433.9)`; contenedores `u.row()` … `u.end()`) |
 
 Las llamadas con atajos (`ui_slider`, `ui_button`…) de C son azúcar sobre estas mismas etiquetas.
 
@@ -410,4 +403,4 @@ ui.on("reset", fn() { ui.set("n", 0) })
 - `ui` ofrece: `on(id, fn)` (`"*"` recibe `(id, v)` del resto; `"ui:ready"` = ventana construida) · `set` · `get` · `every(nombre, ms)` · `cancel(nombre)` · `plot_data(id, lista)` · `push(id, v)`.
 - Una etiqueta mal escrita, un valor que no es literal o unos hijos donde no caben dan error de compilación con la línea y, si procede, «¿quisiste decir…?». Los atributos mal escritos los avisa `ui.js` en la consola, como en los demás lenguajes.
 - El tamaño de ventana de spkui sale de la cabecera (`window "T", ancho, alto`); un `# @windowW` / `# @windowH` solo vale si la cabecera no lo da.
-- Ejemplos: `ui/spork/ui_contador.spk`, `ui/spork/ui_frecuencias.spk`. Código: `src/core/window.ts`.
+- Ejemplos en Spork-Basic (usan su propio `ui`): `spork-basic/examples/`. Código de `window`: `src/core/window.ts`.

@@ -2,10 +2,10 @@
 
 > **Antes se llamaba vspk.** Retrocompatibilidad: la DLL sigue exportando los símbolos `vspk_*`, existe `window.vspk_emit`, se lee `VSPK_DLL` y el paquete Python `vspk` reexporta `spkui`.
 
-> **Beta 0.3.2-beta.1** — en desarrollo activo: puede haber fallos y cambios. Cualquier comentario o error, en los *issues* del repositorio.
+> **Beta 0.4.0-beta.1** — en desarrollo activo: puede haber fallos y cambios. Cualquier comentario o error, en los *issues* del repositorio.
 
 Ventanas de escritorio con **HTML/CSS/JS** desde cualquier lenguaje, sin Electron: una librería nativa (`spkui.dll` / `libspkui.so` / `libspkui.dylib`)
-que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga desde **Python, PHP, Go, TypeScript/Bun, Julia, V, C, C++, Java, C#** y Rust.
+que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga desde **Python, TypeScript/Bun, Julia, C, C++, Java**, Rust y Spork-Basic.
 
 - La página llama al programa con `spkui_emit(nombre, datos)`; el programa responde con `eval` (ejecuta JS en la página, seguro desde cualquier hilo).
 - `fetch` en la página **no tiene restricciones CORS**: puede leer cualquier API directamente.
@@ -20,14 +20,11 @@ Los paquetes la **descargan solos la primera vez** (se verifica el SHA256 y qued
 |---|---|---|
 | Python | `pip install spkui` (la wheel ya trae la librería) | `import spkui` |
 | TypeScript / Bun / Deno / Node | `bun add spkui` · `npm i spkui` | `import { run } from "spkui"` |
-| PHP | `composer require unoudos/spkui` (PHP ≥ 7.4 con `ext-ffi`) | `use Spkui\Spkui;` |
-| Go | `go get github.com/unoudos/spkui/go` | `import spkui "github.com/unoudos/spkui/go"` |
 | Java | copiar `java/src/main/java/dev/spkui/Spkui.java` (necesita JNA; Maven Central, más adelante) | `Spkui.run(...)` |
-| C# | `dotnet add package Spkui` | `Spkui.Run(...)` |
 | C++ | copiar `cpp/spkui.hpp` | `#include "spkui.hpp"` |
 | Julia | `Pkg.add(url="https://github.com/unoudos/spkui", subdir="julia")` | `using Spkui` |
-| V | `v install unoudos.spkui` | `import spkui` |
 | Rust | `cargo add spkui` | `spkui::run_html(...)` |
+| Spork-Basic | `spk` ya la usa | `import ui` |
 | C | `c/ui/spkui_dll.h` + cargar la librería | `spkui_run_html(...)` |
 
 ## API de la DLL
@@ -40,7 +37,7 @@ const char* spkui_version(void);
 
 // Para anfitriones (spork.exe): la DLL es solo ventana + transporte; lo demás lo pone quien la carga.
 int  spkui_run_window(const char* html, const char* config_json);   // title,width,height,…,dir,icon,ctx,bridge_port; bloquea
-void spkui_set_command_handler(CommandCb cb, void* user);   // comandos de __spkui.invoke que el núcleo no conoce (sqlOpen, serialList…)
+void spkui_set_command_handler(CommandCb cb, void* user);   // comandos de __spkui.invoke que el núcleo no conoce (serialList…)
 void spkui_set_route_handler(RouteCb cb, void* user);       // rutas HTTP del servidor local (compilador en el WebView, páginas generadas)
 void spkui_set_closed_handler(ClosedCb cb, void* user);     // ventana cerrada: liberar estado
 void spkui_reply(void* reply, int ok, const char* json_o_error);
@@ -74,8 +71,7 @@ En `*/examples/` hay el mismo contador en cada lenguaje, además de `echo` (cana
 ## Rust
 ```toml
 [dependencies]
-spkui = "0.3.2-beta.1"                          # ventana + fetch sin CORS + proc + diálogos…
-# spkui = { version = "0.3.2-beta.1", features = ["sql"] }   # + SQLite integrado (sqlOpen/sqlExec/sqlQuery)
+spkui = "0.4.0-beta.1"                          # ventana + fetch sin CORS + proc + diálogos…
 ```
 ```rust
 fn main() -> Result<(), spkui::Error> {
@@ -98,11 +94,9 @@ Variable `SPKUI_DLL` → junto al ejecutable/script → `lib/` → `target/relea
 | Lenguaje | Carpeta | Cómo se usa |
 |---|---|---|
 | Python | `python/` | `import spkui` (ctypes) |
-| PHP | `php/` | `Spkui\Spkui::run(...)` — `php -d extension=ffi -d ffi.enable=1 script.php` (PHP no tiene hilos: usa un proceso aparte para trabajo largo) |
-| Go | `go/` | `spkui.Run(...)` con purego, sin cgo — ver `go/compila.txt` |
 | TypeScript/Bun | `ts/` | `bun run ts/examples/contador.ts` (bun:ffi) |
 | Julia | `julia/` | `using Spkui` |
-| V | `v/` | `import spkui` (dl, sin compilador de C extra) — `v -path ".|@vlib|@vmodules" run v/examples/contador.v` |
+| Spork-Basic | `spork-basic/` | `spk run spork-basic/examples/ui_contador.sb` |
 | C | `c/` | cabecera `spkui_dll.h` (en `c/examples/*/`) — ver `c/compila.txt` |
 
 ## Licencia

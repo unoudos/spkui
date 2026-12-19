@@ -270,7 +270,7 @@
     for (var k = 1; k < 4; k++) { var gy = Math.round(h * k / 4) + 0.5; c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
     c.globalAlpha = 1;
     if (n < 2) return;
-    c.strokeStyle = cssVar("--sz-primary", "#6200ee"); c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+    c.strokeStyle = cssVar("--sz-primary", "#6750A4"); c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
     var padY = 10, padX = 6;                                     // margen interior: la línea nunca roza el borde de la tarjeta
     for (i = 0; i < n; i++) {
       var t = (d[i] - lo) / (hi - lo); t = t < 0 ? 0 : t > 1 ? 1 : t;   // fuera de rango: se aplana en el borde del eje
@@ -475,8 +475,8 @@
   B.shortcut = function (n) { n.keys.split(",").forEach(function (k) { addKey(k, n.emit); }); return null; };
 
   /* persist: el valor se recuerda entre sesiones.
-   * Con spkui (escritorio con la feature `sql`, o Android) va a SQLite: tabla ui(app, clave, valor) en ui.db, en la carpeta de datos de la app.
-   * Si no hay SQLite (navegador normal, dll sin `sql`), al localStorage del navegador. Lo que hubiera en localStorage se pasa a SQLite solo. */
+   * Va al localStorage de la ventana. Si el anfitrión ofrece SQLite (spkui-android: sqlOpen/sqlExec/sqlQuery), va a la tabla ui(app, clave, valor) de ui.db;
+   * lo que hubiera en localStorage se pasa a SQLite solo. */
   var PAPP = g.location ? g.location.pathname : "";
   var pdb = null, pcache = {}, pready_ = null, ptimers = {}, ppend = {};
   var painted = false, pkeys = [];                                // Ui.persist() antes de pintar: se cargan junto con los widgets
@@ -734,6 +734,37 @@
     if (document.getElementById("sz-ui-css")) return;
     var st = document.createElement("style"); st.id = "sz-ui-css";
     st.textContent =
+      /* estilo base común (móvil y PC), parecido al de las páginas .htv: una sola altura y un solo tamaño de letra */
+      ":root{--sz-h:30px}" +
+      ".sz-btn,.sz-input,.sz-select{box-sizing:border-box;height:var(--sz-h);min-height:var(--sz-h)}" +
+      ".sz-btn{width:auto;padding:0 12px;min-width:var(--sz-h);border-radius:5px;font-size:.84rem;font-weight:500;line-height:1;gap:6px;box-shadow:none;transform:none;white-space:nowrap}" +
+      ".sz-btn-sm,.sz-btn-lg{padding:0 12px;font-size:.84rem}" +
+      ".sz-btn-filled{background:color-mix(in srgb,var(--sz-on-surface) 13%,var(--sz-surface));color:var(--sz-on-surface);border:1px solid color-mix(in srgb,var(--sz-on-surface) 32%,transparent);box-shadow:none;font-weight:600}" +
+      ".sz-btn-filled:hover:not(:disabled){background:color-mix(in srgb,var(--sz-on-surface) 21%,var(--sz-surface));opacity:1}" +
+      ".sz-btn-outlined,.sz-btn-text{background:color-mix(in srgb,var(--sz-on-surface) 7%,var(--sz-surface));color:var(--sz-on-surface);border:1px solid color-mix(in srgb,var(--sz-on-surface) 20%,transparent)}" +
+      ".sz-btn-outlined:hover:not(:disabled),.sz-btn-text:hover:not(:disabled){background:color-mix(in srgb,var(--sz-on-surface) 14%,var(--sz-surface))}" +
+      ".sz-btn-danger{border:1px solid var(--sz-error)}" +
+      ".sz-col>.sz-btn{width:100%}" +
+      ".sz-row{gap:6px;row-gap:6px;align-items:center}" +
+      ".sz-row>*{margin:0}" +
+      ".sz-row .sz-btn{flex:0 0 auto}" +
+      ".sz-row .sz-range{width:140px;flex:0 1 140px;min-width:70px}" +
+      ".sz-row .sz-input[type=number]{width:72px}" +
+      ".sz-row .sz-input{width:auto}" +
+      ".sz-input,.sz-select,.sz-textarea{padding:0 10px;border-width:1px;border-radius:5px;font-size:.84rem}" +
+      ".sz-textarea{padding:6px 10px}" +
+      ".sz-select{padding-right:28px}" +
+      ".sz-card{border-radius:8px;padding:10px;gap:.5rem;box-shadow:none}" +
+      "input[type=checkbox],input[type=range],input[type=radio]{accent-color:var(--sz-primary);margin:0}" +
+      "input[type=checkbox],input[type=radio]{width:16px;height:16px}" +
+      "label{font-size:.84rem;line-height:1.2}" +
+      "h1{font-size:1.4rem;margin:0}h2{font-size:1.2rem;margin:0}h3{font-size:1rem;margin:0}p,span{font-size:.84rem;line-height:1.2}" +
+      "@media(max-width:480px){:root{--sz-h:38px}.sz-card{padding:8px}}" +
+      /* tema oscuro: titanio mate (plata) */
+      ".sz-dark .sz-btn:not(.sz-btn-danger){background:#32353b;border:1px solid #8a909b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);color:#e6e9ed}" +
+      ".sz-dark .sz-btn:not(.sz-btn-danger):hover:not(:disabled){background:#3d4047}" +
+      ".sz-dark .sz-btn-filled{background:#4a4e56;border-color:#c3c8d1;color:#fff}" +
+      ".sz-dark .sz-btn-filled:hover:not(:disabled){background:#555a63}" +
       ".sz-range{width:100%}" +
       ".sz-hide{display:none!important}" +
       ".sz-list-empty{opacity:.6}" +

@@ -35,8 +35,8 @@ cargo build --release --features sql || (echo Fallo al compilar & pause & exit /
 
 echo.
 echo Listo: target\release\spkui.dll
-echo Ahora:  c\ui\compila.cmd  (ejemplo en C)  -  python\examples\ui_contador.py  -  go\compila.txt
-echo Opcional segun lo que uses: Python 3, Go, PHP, Julia, V. (Si Bun se acaba de instalar, abre otra ventana para tenerlo en el PATH.)
+echo Ahora:  c\ui\compila.cmd  (ejemplo en C)  -  python\examples\ui_contador.py
+echo Opcional segun lo que uses: Python 3, Julia. (Si Bun se acaba de instalar, abre otra ventana para tenerlo en el PATH.)
 if /i not "%~1"=="android" goto fin
 echo == Android: JDK 17 y SDK
 winget install -e --id Microsoft.OpenJDK.17 --accept-source-agreements --accept-package-agreements

@@ -1,6 +1,6 @@
 /*
  * spkui_dll.h — API C de spkui como librería (spkui.dll / libspkui.so / libspkui.dylib).
- * Es el contrato del que salen los bindings de Python, PHP, JS y Go (misma lista de funciones).
+ * Es el contrato del que salen los bindings de Python y JS (misma lista de funciones).
  * No es el spkui.h de run_spkui (ese lanza spkui.exe y habla por HTTP/SSE).
  *
  * spkui_run_html() debe llamarse desde el HILO PRINCIPAL y no vuelve hasta que se cierra la ventana

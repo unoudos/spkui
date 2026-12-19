@@ -1,3 +1,8 @@
+# Cambios — 0.4.0-beta.1: aspecto común de los widgets (dic 2026)
+
+- `ui.js` y `spork.css`: controles de una sola altura (30 px en PC, 38 px en móvil) y misma letra; botones con esquinas de 5 px (ya no en píldora), secundarios en gris neutro y destacados con tinte suave del primario; tarjetas e inputs más compactos; deslizadores de ancho fijo dentro de las filas. El layout `wide` no cambia.
+- `spork.min.js` y `spork.min.css` sincronizados con la versión de spork-ui (4 dic 2026) en spkui y spkui-android.
+
 # Cambios — 0.3.2-beta.1: rutas del anfitrión solo para la app (dic 2026)
 
 - Seguridad: las rutas de `spkui_set_route_handler`, `/cb/*` y `/events` ya no mandan `Access-Control-Allow-Origin: *` (salvo la cabecera que traiga el propio flujo de `/events`) y responden 403 si la petición no es de la propia app: `Host` local y, cuando vienen, `Origin` propio y `Sec-Fetch-Site` `same-origin` o `none`.
@@ -33,6 +38,9 @@
 - Se quedan en el núcleo: ventana, servidor de assets, `fetch` sin CORS, `proc`, menús nativos (muda), notificaciones, `watch`, diálogos, portapapeles.
 
 ## Renombrado vspk → spkui
+
+### Retirado
+- **SQLite** (feature `sql`, `src/sql.rs`, `__spkui.sql` y `Options::data_dir`): spk lleva su propio SQLite (módulo `sql`, en Rust) y las páginas lo usan con `__spkui.invoke('sql', …)`. `Ui.persist` sigue funcionando: sin los comandos `sqlOpen*` guarda en el `localStorage` de la ventana.
 - Todo pasa a llamarse spkui (librería, funciones `spkui_*`, `window.spkui_emit`, `SPKUI_*`, paquete `spkui`).
 - Alias de retrocompatibilidad: símbolos `vspk_*` en la DLL, `window.vspk_emit`, `VSPK_DLL`, paquete Python `vspk`.
 

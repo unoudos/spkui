@@ -1,0 +1,71 @@
+// Receptor de frecuencias (como demo_ui.c y los demás ui_frecuencias).   spk run ui_frecuencias.sb
+// El deslizador es de enteros: la frecuencia va en décimas de MHz (4339 = 433.9).
+import ui
+
+fn mhz(int d) -> string { return "#{d / 10}.#{d % 10}" }
+
+ui.window("Receptor", 520, 640)
+let lbl_freq = ui.label(20, 16, 300, 24, "")
+let freq = ui.slider(20, 44, 480, 28, 4300, 4400, 4339)
+let lbl_gain = ui.label(20, 84, 300, 24, "")
+let gain = ui.slider(20, 112, 480, 28, 0, 100, 40)
+let modo = ui.select(20, 160, 120, 32, "FM|AM|USB")
+let promediar = ui.checkbox(160, 164, 140, 24, "Promediar")
+let barrido = ui.button(20, 560, 120, 36, "Barrido")
+let reset = ui.button(156, 560, 120, 36, "Reset")
+let estado = ui.label(20, 608, 480, 24, "Estado: listo")
+
+var barriendo = false
+var [float] prom = []
+for i in 0..256 { push(prom, -90.0) }
+
+while true {
+    if ui.clicked(barrido) {
+        barriendo = !barriendo
+        if barriendo {
+            ui.set_text(freq, "4300")
+            ui.set_text(estado, "Estado: barriendo…")
+        } else {
+            ui.set_text(estado, "Estado: barrido parado")
+        }
+    }
+    if ui.clicked(reset) {
+        barriendo = false
+        ui.set_text(freq, "4339")
+        ui.set_text(estado, "Estado: listo")
+    }
+    if barriendo {
+        let sig = ui.value(freq) + 1
+        if sig > 4400 {
+            barriendo = false
+            ui.set_text(estado, "Estado: barrido terminado")
+        } else {
+            ui.set_text(freq, str(sig))
+        }
+    }
+
+    let d = ui.value(freq)
+    let g = ui.value(gain)
+    ui.set_text(lbl_freq, "Frecuencia: " + mhz(d) + " MHz (" + ui.get_text(modo) + ")")
+    ui.set_text(lbl_gain, "Ganancia: #{g} dB")
+
+    // espectro de 430 a 440 MHz: un pico en la frecuencia elegida más ruido (-100 a -30 dB)
+    ui.clear("white")
+    ui.rect(20, 210, 480, 320, "black")
+    var antes = 0
+    for i in 0..256 {
+        let f = 430.0 + 10.0 * i / 255.0
+        let x = (f - d / 10.0) / 0.15
+        var v = -90.0 + g * 0.5 * exp(-(x * x)) + random(400) / 100.0
+        if ui.checked(promediar) {
+            v = 0.8 * prom[i] + 0.2 * v
+        }
+        prom[i] = v
+        let y = int(clamp(530.0 - (v + 100.0) * 320.0 / 70.0, 210.0, 530.0))
+        if i > 0 {
+            ui.line(20 + (i - 1) * 480 / 255, antes, 20 + i * 480 / 255, y, "lime")
+        }
+        antes = y
+    }
+    ui.wait(40)
+}

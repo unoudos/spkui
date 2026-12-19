@@ -12,7 +12,6 @@ Esta lista reconoce a quienes hicieron posible spkui. Cada proyecto conserva su 
 | [wry](https://github.com/tauri-apps/wry) | WebView nativo (WebView2 en Windows, WebKitGTK en Linux, WKWebView en macOS) | Apache-2.0 o MIT |
 | [tao](https://github.com/tauri-apps/tao) | Ventanas y bucle de eventos | Apache-2.0 |
 | [muda](https://github.com/tauri-apps/muda) | Menús nativos | Apache-2.0 o MIT |
-| [SQLite](https://www.sqlite.org) (vía rusqlite) | Base de datos incluida | Dominio público (envoltorio MIT) |
 | [reqwest](https://github.com/seanmonstar/reqwest) | `fetch` sin CORS | MIT o Apache-2.0 |
 | [serialport](https://github.com/serialport/serialport-rs) | Puerto serie | **MPL-2.0** (copyleft débil por archivo: se usa sin modificar) |
 | [btleplug](https://github.com/deviceplug/btleplug) | Bluetooth LE | MIT / Apache-2.0 / BSD-3-Clause |
@@ -128,7 +127,6 @@ En Linux, spkui usa GTK 3 y WebKitGTK del sistema (LGPL), enlazados dinámicamen
 | keyboard-types | 0.7.0 | MIT OR Apache-2.0 | Pyfisch | https://github.com/pyfisch/keyboard-types |
 | lazy_static | 1.5.0 | MIT OR Apache-2.0 | Marvin Löbel | https://github.com/rust-lang-nursery/lazy-static.rs |
 | libc | 0.2.189 | MIT OR Apache-2.0 |  | https://github.com/rust-lang/libc |
-| libsqlite3-sys | 0.30.1 | MIT | The rusqlite developers | https://github.com/rusqlite/rusqlite |
 | litemap | 0.8.3 | Unicode-3.0 | The ICU4X Project Developers | https://github.com/unicode-org/icu4x |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | Amanieu d'Antras | https://github.com/Amanieu/parking_lot |
 | log | 0.4.34 | MIT OR Apache-2.0 | The Rust Project Developers | https://github.com/rust-lang/log |
@@ -169,7 +167,6 @@ En Linux, spkui usa GTK 3 y WebKitGTK del sistema (LGPL), enlazados dinámicamen
 | reqwest | 0.12.28 | MIT OR Apache-2.0 | Sean McArthur | https://github.com/seanmonstar/reqwest |
 | rfd | 0.12.1 | MIT | Poly | https://github.com/PolyMeilex/rfd |
 | ring | 0.17.14 | Apache-2.0 AND ISC |  | https://github.com/briansmith/ring |
-| rusqlite | 0.32.1 | MIT | The rusqlite developers | https://github.com/rusqlite/rusqlite |
 | rustls | 0.23.43 | Apache-2.0 OR ISC OR MIT |  | https://github.com/rustls/rustls |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 |  | https://github.com/rustls/pki-types |
 | rustls-webpki | 0.103.15 | ISC |  | https://github.com/rustls/webpki |

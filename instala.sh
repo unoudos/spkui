@@ -48,8 +48,8 @@ cargo build --release --features sql
 EXT=so; [ "$OS" = "Darwin" ] && EXT=dylib
 echo
 echo "Listo: target/release/libspkui.$EXT"
-echo "Ahora:  c/ui/compila.sh  (ejemplo en C)   ·   python/examples/ui_contador.py   ·   go/compila.txt"
-echo "Opcional según lo que uses: Python 3, Go, PHP, Julia, V. (Bun ya queda instalado; reabre la terminal para tenerlo en el PATH.)"
+echo "Ahora:  c/ui/compila.sh  (ejemplo en C)   ·   python/examples/ui_contador.py"
+echo "Opcional según lo que uses: Python 3, Julia. (Bun ya queda instalado; reabre la terminal para tenerlo en el PATH.)"
 
 # 5) Android (opcional):  ./instala.sh android
 #    Deja JDK 17 + Android SDK (plataforma 35, build-tools) para compilar spkui-android y los .apk de Spork (#@kt).

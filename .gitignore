@@ -21,10 +21,5 @@ _to_delete/
 c/ui/demo_ui
 c/ui/demo_ui_debug
 
-# artefactos de compilacion de C#
-csharp/**/bin/
-csharp/**/obj/
-csharp/ejemplo-un-archivo/**/*_net/
-
 # copias de seguridad locales
 _bak_*/

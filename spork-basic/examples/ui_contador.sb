@@ -1,0 +1,19 @@
+// Contador con spkui desde Spork-Basic (modo formulario).   spk run ui_contador.sb
+window "Contador (Spork-Basic)" 360 260 center
+
+h1     "Contador"
+label  Valor  "Valor: 0"
+button Mas    "+1"
+button Reset  "Reset"
+
+var n = 0
+
+fn Mas.click {
+    n += 1
+    Valor = "Valor: #{n}"
+}
+
+fn Reset.click {
+    n = 0
+    Valor = "Valor: 0"
+}
