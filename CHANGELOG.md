@@ -1,7 +1,11 @@
-# Cambios — 0.4.0-beta.1: aspecto común de los widgets (dic 2026)
+# Cambios — 0.4.0-beta.2: aspecto común de los widgets (dic 2026)
 
 - `ui.js` y `spork.css`: controles de una sola altura (30 px en PC, 38 px en móvil) y misma letra; botones con esquinas de 5 px (ya no en píldora), secundarios en gris neutro y destacados con tinte suave del primario; tarjetas e inputs más compactos; deslizadores de ancho fijo dentro de las filas. El layout `wide` no cambia.
 - `spork.min.js` y `spork.min.css` sincronizados con la versión de spork-ui (4 dic 2026) en spkui y spkui-android.
+
+# Cambios — 0.4.0-beta.1: web de spkui (dic 2026)
+
+- Web del proyecto en `docs/` (GitHub Pages). Sin cambios en la librería respecto a 0.3.2-beta.1.
 
 # Cambios — 0.3.2-beta.1: rutas del anfitrión solo para la app (dic 2026)
 

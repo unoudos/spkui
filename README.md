@@ -2,7 +2,7 @@
 
 > **Antes se llamaba vspk.** Retrocompatibilidad: la DLL sigue exportando los símbolos `vspk_*`, existe `window.vspk_emit`, se lee `VSPK_DLL` y el paquete Python `vspk` reexporta `spkui`.
 
-> **Beta 0.4.0-beta.1** — en desarrollo activo: puede haber fallos y cambios. Cualquier comentario o error, en los *issues* del repositorio.
+> **Beta 0.4.0-beta.2** — en desarrollo activo: puede haber fallos y cambios. Cualquier comentario o error, en los *issues* del repositorio.
 
 Ventanas de escritorio con **HTML/CSS/JS** desde cualquier lenguaje, sin Electron: una librería nativa (`spkui.dll` / `libspkui.so` / `libspkui.dylib`)
 que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga desde **Python, TypeScript/Bun, Julia, C, C++, Java**, Rust y Spork-Basic.
@@ -71,7 +71,7 @@ En `*/examples/` hay el mismo contador en cada lenguaje, además de `echo` (cana
 ## Rust
 ```toml
 [dependencies]
-spkui = "0.4.0-beta.1"                          # ventana + fetch sin CORS + proc + diálogos…
+spkui = "0.4.0-beta.2"                          # ventana + fetch sin CORS + proc + diálogos…
 ```
 ```rust
 fn main() -> Result<(), spkui::Error> {

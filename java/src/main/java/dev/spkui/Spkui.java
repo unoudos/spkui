@@ -65,7 +65,7 @@ public final class Spkui {
     }
 
     /** Versión de la librería nativa que se descarga (tag vX de la release de GitHub). */
-    public static final String LIB_VERSION = "0.4.0-beta.1";
+    public static final String LIB_VERSION = "0.4.0-beta.2";
 
     /** Descarga la librería de la release de GitHub de esta versión (verifica SHA256) a la caché del usuario. */
     private static String download(String name) {
