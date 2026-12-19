@@ -1,9 +1,9 @@
-# Cambios — sin publicar: colores de acento
+# Cambios — 0.4.0-beta.3: colores de acento (dic 2026)
 
 - `spork.css` y `spork.js` (spork-ui): acentos de color `verde`, `azul`, `ambar` y `azulado`, con versión clara y oscura (`<html data-accent="azul">`, `Spork.accent("azul")`). Sin acento queda el estándar.
 - `ui.js`: `Ui.theme("azul")`, `Ui.accent("azul")`, `Ui.accents` y `accent` en `Ui.build({ accent: "azul" })`.
 - `spork.css`: separación base de 8 px (derecha y abajo) en botones, cuadros, selectores y deslizadores sueltos, para que no queden pegados. No se aplica dentro de `.sz-row`, `.sz-col`, `.sz-grid`, `.sz-card` ni contenedores flex/grid (ya tienen `gap`), ni a controles por coordenadas (`.spk-ctrl`).
-- `spork.min.css` y `spork.min.js` sincronizados en spkui y spkui-android.
+- spork-ui sube a la 4.6 (`Spork.version`); `spork.min.css` y `spork.min.js` sincronizados en spkui y spkui-android.
 
 # Cambios — 0.4.0-beta.2: aspecto común de los widgets (dic 2026)
 
