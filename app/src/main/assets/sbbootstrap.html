@@ -6,7 +6,7 @@ body{margin:0;padding:16px;background:#111;color:#ddd;font:14px/1.4 monospace}
 pre{white-space:pre-wrap;word-break:break-word}.err{color:#ff7b72}
 </style></head>
 <body><pre id="log">Compilando con spork-basic…</pre>
-<script src="/__sb2js.js"></script>
+<script src="/__spk.js"></script>
 <script>
 (function () {
   var ENTRY = "__ENTRY__";
@@ -26,15 +26,8 @@ pre{white-space:pre-wrap;word-break:break-word}.err{color:#ff7b72}
   try {
     var src = read(ENTRY);
     if (src === null) return fail(['No puedo leer ' + ENTRY]);
-    var base = ENTRY.replace(/[^\/]*$/, '');
-    // el diseño del formulario de Spork Studio, si lo hay
-    var stem = ENTRY.replace(/^.*\//, '').replace(/\.[^.]*$/, '');
-    var ui = read(base + 'assets/' + stem + '.ui.json') || read(base + stem + '.ui.json') || undefined;
-    var r = Sb2js.build(src, {
-      ui: ui,
-      kind: 'Html', min: true, title: ENTRY.replace(/^.*\//, '').replace(/\.[^.]*$/, ''),
-      loadSource: function (name) { var t = read(base + name + '.sb'); return t !== null ? t : read(base + 'lib/' + name + '.sb'); }
-    });
+    // imports, lib/ y el .ui.json los busca el propio spk en los archivos de la app
+    var r = Spk.build(src, { entry: ENTRY, read: read });
     var x = new XMLHttpRequest();
     x.open('POST', '/__compiled', false);
     x.setRequestHeader('Content-Type', 'application/json; charset=utf-8');

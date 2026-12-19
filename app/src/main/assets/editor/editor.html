@@ -87,12 +87,12 @@ body.basic #editor .cm-selectionBackground{background:#aaaaaa !important}
   function compiler() { return compP || (compP = __sporkShim.createCompiler(host, __sporkc_factory)); }
   var ANSI = /\x1b\[[0-9;]*m/g;
 
-  // spork-basic (.sb): se comprueba con sb2js.js (mismo compilador que usa la app al ejecutarse)
+  // spork-basic (.sb): se comprueba con spk en wasm (mismo compilador que usa la app al ejecutarse)
   var sbP = null;
-  function sb2js() {
+  function spk() {
     return sbP || (sbP = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = '/__sb2js.js';
-      s.onload = function () { ok(self.Sb2js); }; s.onerror = function () { no(new Error('no se pudo cargar sb2js.js')); };
+      var s = document.createElement('script'); s.src = '/__spk.js';
+      s.onload = function () { ok(self.Spk); }; s.onerror = function () { no(new Error('no se pudo cargar el compilador')); };
       document.head.appendChild(s);
     }));
   }
@@ -101,14 +101,12 @@ body.basic #editor .cm-selectionBackground{background:#aaaaaa !important}
     var x = xhr('read', 'app', path); return x.status === 200 ? x.responseText : null;
   }
   function checkSb(my) {
-    sb2js().then(function (S) {
-      var list = [], base = ENTRY.replace(/[^\/]*$/, '');
+    spk().then(function (S) {
+      var list = [];
       var main = readApp(ENTRY);
       if (main === null) { list.push({ line: 0, message: 'No puedo leer ' + ENTRY }); return list; }
       try {
-        var stem = ENTRY.replace(/^.*\//, '').replace(/\.[^.]*$/, '');
-        var ui = readApp(base + 'assets/' + stem + '.ui.json') || readApp(base + stem + '.ui.json') || undefined;
-        S.check(main, { ui: ui, loadSource: function (n) { var t = readApp(base + n + '.sb'); return t !== null ? t : readApp(base + 'lib/' + n + '.sb'); } });
+        S.check(main, { entry: ENTRY, read: readApp });
       } catch (e) {
         String(e && e.message || e).split('\n').forEach(function (m) {
           m = m.replace(/^Error [^:]*: /, '').trim();

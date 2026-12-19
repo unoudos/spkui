@@ -18,12 +18,8 @@ data class InstalledApp(val id: String, val title: String, val entry: String, va
     val dataDir: File get() = File(root, "data")
     val entryFile: File get() = File(appDir, entry)
     val isCli: Boolean get() = entry.endsWith(".htx", ignoreCase = true)
-    /** Script Python (EXPERIMENTAL): corre en el WebView con Pyodide (assets/pyodide/), con el mismo módulo `spkui` que en el PC. */
-    val isPy: Boolean get() = entry.endsWith(".py", ignoreCase = true)
-    /** spork-basic (.sb): se compila a una página en el WebView con sb2js.js (assets/spork/sb2js.js). */
+    /** spork-basic (.sb): se compila a una página en el WebView con spk en wasm (assets/spork/spk.wasm). */
     val isSb: Boolean get() = entry.endsWith(".sb", ignoreCase = true)
-    /** Lenguajes que corren dentro del WebView (solo Python, experimental) (no se compilan con Spork ni son HTML). */
-    val isScript: Boolean get() = isPy
     /** HTML con Spork en <script type="text/spork">: se sirve tal cual (el sporkw.js de assets/ lo compila en el navegador). */
     val isHtml: Boolean get() = entry.endsWith(".html", ignoreCase = true) || entry.endsWith(".htm", ignoreCase = true)
 }
@@ -70,9 +66,9 @@ object AppStore {
             raw.reset()
             if (!(b0 == 'P'.code && b1 == 'K'.code)) {
                 val name = displayName(ctx, uri).substringAfterLast('/')
-                if (!Regex(".*\\.(htx|htv|spk|sb|py|html?)", RegexOption.IGNORE_CASE).matches(name)) {
+                if (!Regex(".*\\.(htx|htv|spk|sb|html?)", RegexOption.IGNORE_CASE).matches(name)) {
                     tmp.deleteRecursively()
-                    throw IOException("Formato no soportado: usa un .wsk, .sb, .htx, .htv, .spk, .py (experimental) o .html")
+                    throw IOException("Formato no soportado: usa un .wsk, .sb, .htx, .htv, .spk o .html")
                 }
                 FileOutputStream(File(tmp, name)).use { raw.copyTo(it) }
                 single = name
@@ -98,9 +94,9 @@ object AppStore {
         }
 
         // Entry point: app.htv / app.htx en la raíz, si no el primer .htv / .htx
-        val entry = single ?: listOf("app.sb", "main.sb", "app.htv", "app.htx", "index.html", "app.py", "main.py").firstOrNull { File(tmp, it).exists() }
+        val entry = single ?: listOf("app.sb", "main.sb", "app.htv", "app.htx", "index.html").firstOrNull { File(tmp, it).exists() }
             ?: (tmp.listFiles() ?: emptyArray()).map { it.name }.sorted()
-                .let { names -> names.firstOrNull { it.endsWith(".sb", true) } ?: names.firstOrNull { it.endsWith(".htv", true) } ?: names.firstOrNull { it.endsWith(".htx", true) } ?: names.firstOrNull { it.endsWith(".html", true) } ?: names.firstOrNull { it.endsWith(".py", true) } }
+                .let { names -> names.firstOrNull { it.endsWith(".sb", true) } ?: names.firstOrNull { it.endsWith(".htv", true) } ?: names.firstOrNull { it.endsWith(".htx", true) } ?: names.firstOrNull { it.endsWith(".html", true) } }
             ?: run {
                 tmp.deleteRecursively()
                 throw IOException("No se encontró entry point (.htv/.htx) en el .wsk")
@@ -138,7 +134,7 @@ print("Hola, " + nombre + "!")
 """
 
     const val TEMPLATE_SB = """#@html
-# spork-basic: el programa se compila en el teléfono a una página (sb2js)
+# spork-basic: el programa se compila en el teléfono a una página (spk en wasm)
 var string nombre = "mundo"
 print("Hola, " + nombre + "!")
 """

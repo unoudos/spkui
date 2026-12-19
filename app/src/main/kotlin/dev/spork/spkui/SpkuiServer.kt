@@ -95,14 +95,6 @@ class SpkuiServer(
         }
         if (uri.startsWith("/__fs/")) return fs(session, uri)
 
-        // Lenguajes en el WebView, todo offline desde assets: /__pyodide/* (Python, experimental)
-        val lang = Regex("^/__(pyodide)/(.+)$").find(uri)
-        if (lang != null) {
-            val n = URLDecoder.decode(lang.groupValues[2], "UTF-8")
-            if (n.split('/').any { it == ".." || it.isEmpty() }) return text(Status.FORBIDDEN, "forbidden")
-            return try { asset("${lang.groupValues[1]}/$n", mimeFor(n.substringAfterLast('.', ""))) } catch (e: java.io.IOException) { text(Status.NOT_FOUND, "not found") }
-        }
-
         // modo editor: archivos de la app y librerías compartidas ("~libs/x.spk")
         if (uri == "/__files") return json(org.json.JSONArray(editableFiles()).toString()).noStore()
         if (uri == "/__src") {
@@ -124,13 +116,13 @@ class SpkuiServer(
         }
 
         return when (uri) {
-            "/__spkui_host.js" -> asset("spkui_host.js", "application/javascript; charset=utf-8")   // puente común de los runtimes (ventana = iframe)
-            "/ui.js" -> asset("pyodide/ui.js", "application/javascript; charset=utf-8")   // capa spkui.ui de Python (la página la pide como "ui.js")
             "/__editor.js" -> asset("editor/editor.js", "application/javascript; charset=utf-8")
             "/__ts-strip.js" -> asset("spork/ts-strip.js", "application/javascript; charset=utf-8")
-            // HTML con <script type="text/sb">: el sb2js.js de la app si lo trae, si no el de assets
-            "/assets/sb2js.js" -> if (File(appDir, "assets/sb2js.js").isFile) serveFile(session, uri) else asset("spork/sb2js.js", "application/javascript; charset=utf-8")
-            "/__sb2js.js" -> asset("spork/sb2js.js", "application/javascript; charset=utf-8")   // compilador spork-basic en JS: Sb2js.build(src, opts)
+            // HTML con <script type="text/sb"> que pide assets/sb2js.js: el de la app si lo trae, si no spk (wasm)
+            "/assets/sb2js.js" -> if (File(appDir, "assets/sb2js.js").isFile) serveFile(session, uri) else asset("spork/spk-web.js", "application/javascript; charset=utf-8")
+            // spk (el compilador de spork-basic en Rust) como wasm, y su pegamento JS: Spk.build(src, { entry, read })
+            "/__spk.js" -> asset("spork/spk-web.js", "application/javascript; charset=utf-8")
+            "/__spk.wasm" -> asset("spork/spk.wasm", "application/wasm")
             "/__sporkc.core.js" -> asset("spork/sporkc.core.js", "application/javascript; charset=utf-8")   // compilador sin Bun (src-web/core): SporkCore.createCompiler(host)
             "/__spkui_init.js" -> newFixedLengthResponse(Status.OK, "application/javascript; charset=utf-8", initJs)
                 .noStore()
@@ -149,7 +141,6 @@ class SpkuiServer(
                 if (h != null) newFixedLengthResponse(Status.OK, "text/html; charset=utf-8", patchHtml(h)).noStore()
                 else {
                     val page = when {
-                        entry.endsWith(".py", true) -> "pybootstrap.html"
                         entry.endsWith(".sb", true) -> "sbbootstrap.html"
                         else -> "bootstrap.html"
                     }

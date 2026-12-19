@@ -66,6 +66,16 @@ Prueba: copia un `.wsk` al móvil y ábrelo desde el gestor de archivos, o desde
 - `.htv` en código Spork sin compilar: hoy hay que empaquetar con `spork pack` para que lleve el HTML.
 - Compilar `.spk` en el móvil (quickjs-android + `bun_shim.js`).
 
+## spork-basic (`.sb`): spk en wasm
+
+Un `.sb` (suelto o `app.sb` / `main.sb` dentro de un `.wsk`) se compila en el móvil con **el mismo compilador que `spk.exe`**,
+compilado a WebAssembly: `assets/spork/spk.wasm` + `spk-web.js` (`Spk.build` / `Spk.check`). Los `import`, `lib/` y
+`assets/<programa>.ui.json` se leen de la carpeta de la app. Los bloques `c{}` y `rs{}` no funcionan en el móvil.
+
+Cuando cambie el lenguaje, regenerar el wasm: `rustup target add wasm32-wasip1` (una vez) y, en `tools/`, `node make-spk.mjs`.
+
+`assets/spork/sb2js.js` se conserva de momento para las páginas que lo cargan ellas mismas (`assets/sb2js.js`).
+
 ## Apps `.htx` y Spork sin compilar (compilador en el dispositivo)
 
 Las apps `.htx` (CLI con `import web`) y los `.htv`/`.spk` que contienen código Spork en vez de HTML
@@ -99,33 +109,3 @@ Limitaciones: sin minificado (los bloques `ts{}` sí se transpilan con sucrase),
 - Librerías JS: `assets/x.js` + `import "js=x.js"` (sin conexión) o `import "cdn=paquete@versión"` (necesita internet).
 - Pendiente: exportar a `.wsk`, autocompletado, errores con línea para `.htv`.
 
-## Python dentro de la app (Pyodide) — EXPERIMENTAL
-
-> **Experimental.** Funciona, pero no es parte del contrato estable de spkui y puede cambiar. Lua se retiró (dic 2026).
-
-Un `.py` (suelto o como `app.py` / `main.py` dentro de un `.wsk`) se ejecuta **en el propio WebView**,
-sin compilar nada ni instalar nada en el móvil, y con el **mismo módulo `spkui`** que en el PC:
-
-```python
-import spkui
-spkui.on_message(lambda name, data: spkui.eval(f"document.title = {name!r}"))
-spkui.run("<button onclick=\"spkui_emit('clic', {})\">+1</button>", title="Demo")
-```
-
-`examples/contador.py` es el `python/examples/contador.py` de spkui **sin cambios**; `spkui.ui` (widgets) también funciona.
-
-```
-.py ──► bootstrap (pybootstrap.html) ──► Pyodide (CPython en WASM)
-                    │                          │  import spkui  (assets/pyodide/py/spkui)
-                    └── spkui_host.js: spkui.run(html) = iframe a pantalla completa; spkui_emit ↔ on_message; eval = iframe.eval
-```
-
-Todo es offline (assets/pyodide ≈ 13 MB). Regenerar el runtime: en `tools/`, `npm i pyodide@314.0.8 && node make-runtimes.mjs`.
-
-Diferencias con el escritorio (Python no tiene hilos ni bucle propio aquí):
-- `run()` **no bloquea**: abre la ventana y vuelve (0). Los manejadores de `on_message` siguen vivos mientras la app esté abierta.
-- Sin `input()`/stdin. `print()` sale en un panel de registro mientras no haya ventana (un script sin `run()` es una app de consola).
-- `flags`, `width`, `height`, `base_dir` se aceptan y se ignoran; `spkui.open()` no existe.
-- Nativo del móvil desde Python: `import js; js.__spkui.readFile("x.txt")` (devuelve una promesa de JS).
-- Paquetes de Pyodide (numpy…): `pyodide.loadPackage` los baja de internet; para ir offline hay que meter las wheels en `assets/pyodide/`.
-- Pendiente: el editor integrado todavía no abre `.py`.
