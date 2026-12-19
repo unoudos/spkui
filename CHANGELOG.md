@@ -1,3 +1,9 @@
+# Cambios — 0.4.0-beta.4: arreglo de ui.js y azulado (dic 2026)
+
+- `ui.js`: la 0.4.0-beta.3 se rompía al cargarse (`ACCENTS` se usaba antes de definirse). Arreglado; usa la beta.4 y no la beta.3.
+- `spork.css`: el acento `azulado` pasa a un cian turquesa (`#22c1e0` oscuro, `#00799a` claro), porque se parecía demasiado al verde.
+- `spork.min.css` sincronizado en spkui, spkui-android y spork-ui.
+
 # Cambios — 0.4.0-beta.3: colores de acento (dic 2026)
 
 - `spork.css` y `spork.js` (spork-ui): acentos de color `verde`, `azul`, `ambar` y `azulado`, con versión clara y oscura (`<html data-accent="azul">`, `Spork.accent("azul")`). Sin acento queda el estándar.
