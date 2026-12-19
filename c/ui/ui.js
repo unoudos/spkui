@@ -193,7 +193,7 @@
       if (!keys[b[1]]) warn(b[0] + ": " + (b[2] || "bind") + '="' + b[1] + '" no corresponde a ningún input/select ni a un estado inicial.' + hint(b[1], Object.keys(keys)));
     });
     if (tree.layout !== undefined && LAYOUTS.indexOf(tree.layout) < 0) err('layout "' + tree.layout + '" no existe; admite: ' + LAYOUTS.join(", ") + "." + hint(tree.layout, LAYOUTS));
-    return { tree: { theme: tree.theme, primary: tree.primary, layout: tree.layout, state: tree.state || {}, c: c }, issues: issues };
+    return { tree: { theme: tree.theme, accent: tree.accent, primary: tree.primary, layout: tree.layout, state: tree.state || {}, c: c }, issues: issues };
   }
 
   /* ══ 3. ESTADO (usa Spork si está; si no, un almacén mínimo con el mismo contrato) ═══════════════════ */
@@ -612,6 +612,7 @@
       function paint(tree) {
       var root = document.getElementById("app") || document.body;
       setTheme(tree.theme || "light");
+      if (tree.accent) setAccent(tree.accent);
       if (tree.primary) document.documentElement.style.setProperty("--sz-primary", tree.primary);
       document.body.style.margin = "0"; injectCss();
       if (tree.layout === "wide") { root.classList.add("sz-ui-wide"); root.style.cssText = "padding:0;display:flex;flex-direction:column;gap:0;box-sizing:border-box;min-height:100vh;width:100%"; }
@@ -629,7 +630,10 @@
     },
     set: set, get: get,
     // tema en marcha: Ui.theme("dark" | "light"); sin argumento devuelve el actual
-    theme: function (name) { if (name === undefined) return document.documentElement.classList.contains("sz-dark") ? "dark" : "light"; setTheme(name); },
+    theme: function (name) { if (name === undefined) return document.documentElement.classList.contains("sz-dark") ? "dark" : "light"; if (ACCENTS.indexOf(name) >= 0 || name === "estandar") { setAccent(name); return; } setTheme(name); },
+    // color de acento: Ui.accent("azul") (verde, azul, ambar, azulado; "" o "estandar" lo quita); sin argumento devuelve el actual
+    accent: function (name) { if (name === undefined) return document.documentElement.getAttribute("data-accent") || ""; setAccent(name); },
+    accents: ACCENTS.slice(),
     // cambia un atributo de un widget ya pintado: text, disabled, title, hidden, class (+clase / -clase), style
     attr: function (id, k, v) {
       var e = document.getElementById(id); if (!e) return;
@@ -724,6 +728,11 @@
     }
   }
   var timers = {};
+  var ACCENTS = ["verde", "azul", "ambar", "azulado"];
+  function setAccent(name) {
+    var h = document.documentElement; h.style.removeProperty("--sz-primary");
+    if (name && name !== "estandar") h.setAttribute("data-accent", name); else h.removeAttribute("data-accent");
+  }
   function setTheme(name) {
     var dark = name === "dark", h = document.documentElement, b = document.body;
     h.classList.toggle("sz-dark", dark); h.classList.toggle("sz-light", !dark);
