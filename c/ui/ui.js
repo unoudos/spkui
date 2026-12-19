@@ -16,6 +16,7 @@
  */
 (function (g) {
   "use strict";
+  var ACCENTS = ["verde", "azul", "ambar", "azulado"];   // colores de acento (spork.css); antes de Ui, que los lista
 
   /* ══ 1. VOCABULARIO ═══════════════════════════════════════════════════════════════════════════════════
    * tipos de atributo: "str" | "num" | "bool" | "opts" | "any" | [valores permitidos]
@@ -728,7 +729,6 @@
     }
   }
   var timers = {};
-  var ACCENTS = ["verde", "azul", "ambar", "azulado"];
   function setAccent(name) {
     var h = document.documentElement; h.style.removeProperty("--sz-primary");
     if (name && name !== "estandar") h.setAttribute("data-accent", name); else h.removeAttribute("data-accent");
