@@ -1,0 +1,75 @@
+# Prueba de spkui en el simulador de iOS: compila el núcleo, monta una app mínima, la arranca y guarda una captura.
+name: spkui ios (simulador)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['src/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+
+jobs:
+  simulador:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: aarch64-apple-ios-sim }
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Compilar libspkui.a
+        run: cargo rustc --release --lib --target aarch64-apple-ios-sim --crate-type staticlib
+
+      - name: Montar la app
+        run: |
+          APP=out/SpkuiMovil.app
+          mkdir -p "$APP"
+          cat > out/main.m <<'EOF'
+          extern void spkui_ios_main(void);
+          int main(void) { @autoreleasepool { spkui_ios_main(); } return 0; }
+          EOF
+          xcrun -sdk iphonesimulator clang -target arm64-apple-ios15.0-simulator -fobjc-arc \
+            out/main.m target/aarch64-apple-ios-sim/release/libspkui.a \
+            -framework UIKit -framework Foundation -framework WebKit -framework CoreGraphics \
+            -framework CoreFoundation -framework CoreServices -framework Security \
+            -framework SystemConfiguration -framework QuartzCore \
+            -lobjc -liconv -lresolv -lc++ -o "$APP/SpkuiMovil"
+          cat > "$APP/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>dev.spork.movil</string>
+            <key>CFBundleExecutable</key><string>SpkuiMovil</string>
+            <key>CFBundleName</key><string>spkui movil</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>CFBundleShortVersionString</key><string>0.1</string>
+            <key>LSRequiresIPhoneOS</key><true/>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>UILaunchScreen</key><dict/>
+            <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+          </dict></plist>
+          EOF
+          plutil -lint "$APP/Info.plist"
+
+      - name: Arrancar en el simulador
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for r,l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" out/SpkuiMovil.app
+          xcrun simctl launch --stdout="$PWD/out/stdout.log" --stderr="$PWD/out/stderr.log" "$UDID" dev.spork.movil
+          sleep 30
+          xcrun simctl io "$UDID" screenshot out/captura.png
+          xcrun simctl spawn "$UDID" launchctl list > out/procesos.txt
+          cat out/stdout.log out/stderr.log || true
+          grep dev.spork.movil out/procesos.txt | grep -qv '^-' || { echo "La app se ha cerrado"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-simulador
+          path: |
+            out/captura.png
+            out/*.log
+            ~/Library/Logs/DiagnosticReports/SpkuiMovil*

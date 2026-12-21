@@ -12,16 +12,11 @@ path       = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]   # cdylib → spkui.dll/.so para otros lenguajes · rlib → usable como crate de Rust
 
 [dependencies]
-tao          = "0.30"
-muda         = "0.15"   # menús nativos del sistema
+tao          = "0.37"
 wry          = { version = "0.57", features = ["devtools"] }
 serde        = { version = "1.0", features = ["derive"] }
 serde_json   = "1.0"
-rfd          = "0.12"
 notify       = "6.1"
-notify-rust  = "4.10"
-arboard      = "3.3"
-reqwest      = { version = "0.12", features = ["blocking"] }
 image        = { version = "0.25", default-features = false, features = ["png", "ico"] }
 # wasmtime eliminado — vive en spork.exe
 
@@ -30,6 +25,25 @@ winapi = { version = "0.3", features = [
     "wincon", "processenv",
     "namedpipeapi", "winbase", "winnt", "handleapi", "fileapi", "synchapi", "consoleapi"
 ] }
+
+# GTK ya viene con tao en Linux; se usa en winlook.rs
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
+# Librerías de escritorio: en móvil se sustituyen por src/stubs_movil.rs
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+muda         = "0.15"   # menús nativos del sistema
+rfd          = "0.12"
+notify-rust  = "4.10"
+arboard      = "3.3"
+
+# Android no trae OpenSSL: allí TLS va con rustls
+[target.'cfg(not(target_os = "android"))'.dependencies]
+reqwest      = { version = "0.12", features = ["blocking"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+jni = "0.21"
 
 [features]
 devtools = []
