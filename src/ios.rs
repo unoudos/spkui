@@ -17,7 +17,5 @@ impl<T: 'static> RunReturnIos<T> for EventLoop<T> {
 
 #[no_mangle]
 pub extern "C" fn spkui_ios_main() {
-    if let Err(e) = crate::api::run_html(include_str!("movil.html"), &Default::default()) {
-        eprintln!("[spkui] {e}");
-    }
+    crate::movil::arrancar();
 }

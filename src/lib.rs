@@ -30,6 +30,8 @@ pub mod ui;
 pub use api::{close, command, eval, json, on_message, run_html, Error, Options, Value};
 mod fetchproxy;
 mod winlook;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod movil;
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "ios")]
