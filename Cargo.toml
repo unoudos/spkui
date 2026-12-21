@@ -47,6 +47,8 @@ jni = "0.21"
 
 [features]
 devtools = []
+# Android: entrada para las apps `#@kt-and` de spk (paquete app.spork) en vez de la página de prueba
+spk-app = []
 
 # tao 0.37.3 con un arreglo para iOS (movil/tao): sin él, crear la ventana antes de arrancar la app entra en pánico
 [patch.crates-io]
