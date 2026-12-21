@@ -3,7 +3,7 @@ name: spkui ios (simulador)
 on:
   workflow_dispatch:
   push:
-    paths: ['src/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+    paths: ['src/**', 'movil/tao/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
 
 jobs:
   simulador:

@@ -10,3 +10,6 @@ Los `.kt` de `java/dev/spork/movil` (salvo MainActivity) los genera wry: regener
 **iOS:** workflow `.github/workflows/ios.yml` (solo simulador). Mirar `captura.png` en el artefacto.
 
 Pendiente: diálogos, portapapeles y notificaciones (`src/stubs_movil.rs`), arm64 para móvil real.
+
+`movil/tao` es tao 0.37.3 (Apache-2.0) con un arreglo para iOS en `src/platform_impl/ios` (buscar `app_exists`).
+Quitarlo cuando tao lo corrija.

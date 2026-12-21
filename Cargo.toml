@@ -47,3 +47,7 @@ jni = "0.21"
 
 [features]
 devtools = []
+
+# tao 0.37.3 con un arreglo para iOS (movil/tao): sin él, crear la ventana antes de arrancar la app entra en pánico
+[patch.crates-io]
+tao = { path = "movil/tao" }
