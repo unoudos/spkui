@@ -3,6 +3,9 @@
 <h1>spkui en el móvil</h1><p>Este HTML lo sirve el núcleo Rust de spkui.</p>
 <button style="font-size:24px;padding:12px 24px" onclick="llamar()">Llamar a Rust</button>
 <p id="r">Llamando...</p>
+<p><b>CORS</b> (pide https://www.google.com)</p>
+<p id="f">fetch: probando...</p>
+<p id="x">XMLHttpRequest (control): probando...</p>
 <script>
 function llamar() {
   var r = document.getElementById('r')
@@ -11,5 +14,17 @@ function llamar() {
     .then(function (t) { r.textContent = t })
     .catch(function (e) { r.textContent = 'Error: ' + e.message })
 }
+function cors() {
+  var u = 'https://www.google.com/', f = document.getElementById('f'), x = document.getElementById('x')
+  fetch(u)
+    .then(function (r) { return r.text().then(function (t) { f.textContent = 'fetch: OK, estado ' + r.status + ', ' + t.length + ' caracteres (sin CORS)' }) })
+    .catch(function (e) { f.textContent = 'fetch: FALLA, ' + e.message })
+  var q = new XMLHttpRequest()
+  q.onload = function () { x.textContent = 'XMLHttpRequest (control): ha pasado, estado ' + q.status }
+  q.onerror = function () { x.textContent = 'XMLHttpRequest (control): bloqueado por CORS (lo esperado)' }
+  q.open('GET', u)
+  q.send()
+}
 addEventListener('load', llamar)
+addEventListener('load', cors)
 </script>
