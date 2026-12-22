@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>spkui — ventanas de escritorio con HTML/CSS/JS desde cualquier lenguaje</title>
-<meta name="description" content="spkui: una librería nativa (dll/.so/.dylib) que abre ventanas con HTML/CSS/JS usando el WebView del sistema, sin Electron. Python, TypeScript, Julia, C, C++, Java, Rust y Spork-Basic.">
+<title>spkui — ventanas con HTML/CSS/JS en escritorio y móvil</title>
+<meta name="description" content="spkui: una librería nativa (dll/.so/.dylib) que abre ventanas con HTML/CSS/JS usando el WebView del sistema, sin Electron. Windows, Linux, macOS y, de forma experimental, Android e iOS. Python, TypeScript, Julia, C, C++, Java, Rust y Spork-Basic.">
 <style>
 :root{--bg:#0f1115;--card:#171a21;--fg:#e6e8ee;--mut:#9aa3b2;--ac:#5eead4;--ac2:#818cf8;--bd:#262b36}
 @media(prefers-color-scheme:light){:root{--bg:#f7f8fa;--card:#fff;--fg:#14171f;--mut:#566074;--ac:#0d9488;--ac2:#4f46e5;--bd:#e3e6ec}}
@@ -38,15 +38,15 @@ footer{border-top:1px solid var(--bd);padding:28px 0;color:var(--mut);font-size:
 </head>
 <body>
 <header class="nav"><div class="wrap">
-<b>spkui</b><a href="#que">Qué es</a><a href="#instalar">Instalar</a><a href="#ejemplo">Ejemplo</a><a href="#api">API</a>
+<b>spkui</b><a href="#que">Qué es</a><a href="#plataformas">Plataformas</a><a href="#instalar">Instalar</a><a href="#ejemplo">Ejemplo</a><a href="#api">API</a>
 <a href="https://github.com/unoudos/spkui">GitHub</a>
 </div></header>
 
 <main class="wrap">
 <div class="hero">
 <span class="badge">Beta 0.4.0-beta.4 · MIT</span>
-<h1>Ventanas de escritorio con HTML, CSS y JS. Desde cualquier lenguaje.</h1>
-<p>Una librería nativa que usa el WebView del sistema. Sin Electron, sin navegador incluido: una DLL y cinco funciones.</p>
+<h1>Ventanas con HTML, CSS y JS. En escritorio y móvil.</h1>
+<p>Una librería nativa que usa el WebView del sistema. Sin Electron, sin navegador incluido: una librería y cinco funciones. Escritorio en beta; móvil experimental.</p>
 <a class="btn p" href="#instalar">Empezar</a><a class="btn s" href="https://github.com/unoudos/spkui/releases">Descargas</a>
 </div>
 
@@ -58,6 +58,19 @@ footer{border-top:1px solid var(--bd);padding:28px 0;color:var(--mut);font-size:
 <div class="card"><h3>Mismas 5 funciones</h3><p><code>run_html</code>, <code>eval</code>, <code>close</code>, <code>set_message_callback</code> y <code>version</code> en todos los lenguajes.</p></div>
 <div class="card"><h3>Página ↔ programa</h3><p>La página llama con <code>spkui_emit(nombre, datos)</code>; el programa responde ejecutando JS con <code>eval</code>, desde cualquier hilo.</p></div>
 </div>
+</section>
+
+<section id="plataformas">
+<h2>Plataformas</h2>
+<table>
+<tr><th>Sistema</th><th>Estado</th><th>Cómo se ha probado</th></tr>
+<tr><td>Windows</td><td>Beta</td><td>En equipo real</td></tr>
+<tr><td>Linux</td><td>Beta</td><td>Ubuntu (WSL2) y GitHub Actions</td></tr>
+<tr><td>macOS</td><td>Beta</td><td>Solo en GitHub Actions; sin probar en un Mac físico</td></tr>
+<tr><td>Android</td><td>Experimental</td><td>Emulador y un móvil real</td></tr>
+<tr><td>iOS</td><td>Experimental</td><td><b>Solo en simulador (GitHub Actions). No probado en un dispositivo físico.</b></td></tr>
+</table>
+<p style="color:var(--mut);font-size:.9rem">El móvil comparte el núcleo Rust, pero todavía no viene en las descargas ni en los paquetes: se compila desde la rama <a href="https://github.com/unoudos/spkui/tree/movil">movil</a>. Faltan diálogos, portapapeles y notificaciones.</p>
 </section>
 
 <section id="instalar">
