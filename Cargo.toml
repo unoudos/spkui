@@ -1,6 +1,6 @@
 [package]
 name = "spkui"
-version = "0.4.0-beta.4"
+version = "0.7.5"
 edition = "2021"
 license = "MIT"
 authors = ["Victor (@uno_u_dos)"]
@@ -12,8 +12,8 @@ path       = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]   # cdylib → spkui.dll/.so para otros lenguajes · rlib → usable como crate de Rust
 
 [dependencies]
-tao          = "0.37"
-wry          = { version = "0.57", features = ["devtools"] }
+tao          = "0.38"
+wry          = { version = "0.58", features = ["devtools"] }
 serde        = { version = "1.0", features = ["derive"] }
 serde_json   = "1.0"
 notify       = "6.1"
@@ -28,12 +28,12 @@ winapi = { version = "0.3", features = [
 
 # GTK ya viene con tao en Linux; se usa en winlook.rs
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
+gtk = "0.19"
 
 # Librerías de escritorio: en móvil se sustituyen por src/stubs_movil.rs
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-muda         = "0.15"   # menús nativos del sistema
-rfd          = "0.12"
+muda         = "0.22"   # menús nativos del sistema
+rfd          = "0.18"
 notify-rust  = "4.10"
 arboard      = "3.3"
 
@@ -50,6 +50,6 @@ devtools = []
 # Android: entrada para las apps `#@kt-and` de spk (paquete app.spork) en vez de la página de prueba
 spk-app = []
 
-# tao 0.37.3 con un arreglo para iOS (movil/tao): sin él, crear la ventana antes de arrancar la app entra en pánico
+# tao 0.38.0 con un arreglo para iOS (movil/tao): sin él, crear la ventana antes de arrancar la app entra en pánico
 [patch.crates-io]
 tao = { path = "movil/tao" }

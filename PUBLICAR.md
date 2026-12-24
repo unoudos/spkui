@@ -6,13 +6,13 @@ Todo lo que cuelga de una release sale del tag `vX.Y.Z` (la CI `release.yml` com
 ## 0. Una vez
 - Renombra el repositorio en GitHub a `unoudos/spkui`.
 - Secretos del repositorio (Settings → Secrets → Actions): `PYPI_API_TOKEN`, `NPM_TOKEN`, `CARGO_REGISTRY_TOKEN`.
-- La versión está en: `Cargo.toml`, `python/pyproject.toml` (`0.4.0b4`), `ts/package.json`,
+- La versión está en: `Cargo.toml`, `python/pyproject.toml` (`0.7.5`), `ts/package.json`,
   `java/pom.xml`, `julia/Project.toml`, y la constante de descarga de cada binding
   (`LIB_VERSION` en Java/Julia). Cámbiala en todos a la vez.
 
 ## 1. Release (PyPI, npm y crates.io automáticos)
 ```
-git tag v0.4.0-beta.4 && git push origin v0.4.0-beta.4
+git tag v0.7.5 && git push origin v0.7.5
 ```
 Cuando termine la CI, la release de GitHub tiene los binarios y los paquetes con secreto ya están publicados.
 

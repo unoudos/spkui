@@ -920,7 +920,14 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
         wb = wb.with_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
     }
 
-    let window = wb.build(&event_loop).unwrap();
+    // iOS: como Tauri, ventana y WebView se crean cuando la app ya ha arrancado, a pantalla completa
+    #[cfg(not(target_os = "ios"))]
+    let ventana_hueco = Some(wb.build(&event_loop).unwrap());
+    #[cfg(target_os = "ios")]
+    let (mut ventana_hueco, mut ventana_pendiente) = {
+        wb.window.inner_size = None;
+        (None::<tao::window::Window>, Some(wb))
+    };
 
     let on_close        = cfg.on_close.clone();
     let should_close    = Arc::new(Mutex::new(false));
@@ -960,7 +967,9 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
 
     // Gestión de ventana por IPC: esta ventana se registra (id = PID) y el bucle aplica move/resize/snap/focus.
     let (wm_tx, wm_rx) = std::sync::mpsc::channel::<spkui_ipc::WmCmd>();
+    #[cfg(not(target_os = "ios"))]
     {
+        let window = ventana_hueco.as_ref().unwrap();
         let (px, py) = window.outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
         let sz = window.inner_size();
         let file = std::env::args().skip(1).find(|a| !a.starts_with("--")).unwrap_or_default();
@@ -1040,7 +1049,11 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
 
     let devtools_enabled = cfg.devtools;
 
-    let webview = WebViewBuilder::new_with_web_context(&mut web_ctx)
+    #[cfg(target_os = "ios")]
+    let web_ctx: &'static mut wry::WebContext = Box::leak(Box::new(web_ctx));
+    #[cfg(not(target_os = "ios"))]
+    let web_ctx = &mut web_ctx;
+    let builder = WebViewBuilder::new_with_web_context(web_ctx)
         .with_devtools(cfg.devtools)
         .with_initialization_script(&init_script)
         .with_ipc_handler(move |msg| {
@@ -1089,22 +1102,42 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
                 _ => PermissionResponse::Default,
             }
         })
-        .with_url(&format!("http://127.0.0.1:{}/", port))
-        .build_any(&window)?;
+        .with_url(&format!("http://127.0.0.1:{}/", port));
+    // iOS: como Tauri, el WebView se crea cuando la app ya ha arrancado
+    #[cfg(not(target_os = "ios"))]
+    let webview_hueco = Some(builder.build_any(ventana_hueco.as_ref().unwrap())?);
+    #[cfg(target_os = "ios")]
+    let (mut webview_hueco, mut pendiente) = (None::<wry::WebView>, Some(builder));
 
     // Clic en un elemento del menú nativo → la página ejecuta el callback del botón original
     {
         let eval_tx_menu = Mutex::new(eval_tx.clone());
         let proxy_menu   = Mutex::new(proxy.clone());
-        muda::MenuEvent::set_event_handler(Some(move |e: muda::MenuEvent| {
+        muda::MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: muda::MenuEvent| {
             let id = serde_json::to_string(&e.id.0).unwrap_or_default();
             let _ = eval_tx_menu.lock().unwrap().send(format!("window.__spkui_menu_click&&window.__spkui_menu_click({id})"));
             let _ = proxy_menu.lock().unwrap().send_event(());
-        }));
+        })));
     }
     let mut native_menu: Option<muda::Menu> = None;
 
-    let _exit_code = event_loop.run_return(move |event, _, control_flow| {
+    let _exit_code = event_loop.run_return(move |event, _destino, control_flow| {
+        #[cfg(target_os = "ios")]
+        if let Event::NewEvents(tao::event::StartCause::Init) = &event {
+            if let (Some(wb), Some(b)) = (ventana_pendiente.take(), pendiente.take()) {
+                match wb.build(_destino) {
+                    Ok(v) => {
+                        match b.build_any(&v) {
+                            Ok(w) => webview_hueco = Some(w),
+                            Err(e) => eprintln!("[spkui] iOS: no se pudo crear el WebView: {e}"),
+                        }
+                        ventana_hueco = Some(v);
+                    }
+                    Err(e) => eprintln!("[spkui] iOS: no se pudo crear la ventana: {e}"),
+                }
+            }
+        }
+        let (Some(window), Some(webview)) = (ventana_hueco.as_ref(), webview_hueco.as_ref()) else { return };
         *control_flow = ControlFlow::WaitUntil(std::time::Instant::now() + std::time::Duration::from_millis(20));
 
         let _ = &native_menu;

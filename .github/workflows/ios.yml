@@ -47,6 +47,7 @@ jobs:
             <key>LSRequiresIPhoneOS</key><true/>
             <key>MinimumOSVersion</key><string>15.0</string>
             <key>UILaunchScreen</key><dict/>
+            <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
             <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
           </dict></plist>
           EOF

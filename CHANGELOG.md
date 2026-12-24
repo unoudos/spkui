@@ -1,3 +1,8 @@
+# Cambios — 0.7.5: ventana en iOS (dic 2026)
+
+- iOS: la ventana ya se ve (simulador). La ventana y el WebView se crean después de arrancar la app.
+- `tao` 0.38.0, `wry` 0.58, `muda` 0.22, `rfd` 0.18 y `gtk` 0.19 (Linux).
+
 # Cambios — 0.4.0-beta.4: arreglo de ui.js y azulado (dic 2026)
 
 - `ui.js`: la 0.4.0-beta.3 se rompía al cargarse (`ACCENTS` se usaba antes de definirse). Arreglado; usa la beta.4 y no la beta.3.

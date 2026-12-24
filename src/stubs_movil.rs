@@ -35,6 +35,6 @@ pub mod muda {
     pub struct MenuId(pub String);
     pub struct MenuEvent { pub id: MenuId }
     impl MenuEvent {
-        pub fn set_event_handler<F: Fn(MenuEvent) + Send + Sync + 'static>(_: Option<F>) {}
+        pub fn set_event_handler(_: Option<std::sync::Arc<dyn Fn(MenuEvent) + Send + Sync>>) {}
     }
 }
