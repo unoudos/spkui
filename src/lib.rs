@@ -14,7 +14,13 @@
 //   spkui_open(ruta) abre .htv / .spk / .wsk · spkui_run_html(html…) abre HTML propio · spkui_open_config(json) abre con configuración.
 //   Quien lanza las apps por doble clic es spork.exe, que carga esta librería.
 
+#[cfg_attr(any(target_os = "android", target_os = "ios"), path = "nativemenu_movil.rs")]
 mod nativemenu;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+#[path = "stubs_movil.rs"]
+mod stubs;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+use stubs::muda;
 mod spkui_api;
 mod proc;
 mod spkui_ipc;
@@ -23,6 +29,13 @@ pub mod api;
 pub mod ui;
 pub use api::{close, command, eval, json, on_message, run_html, Error, Options, Value};
 mod fetchproxy;
+mod winlook;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod movil;
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "ios")]
+mod ios;
 
 /// Construye la configuración de ventana a partir de un JSON ({title,width,height,min_width,min_height,x,y,fullscreen,frameless,
 /// always_on_top,transparent,devtools,on_close,dir,icon,ctx,bridge_port}). Las rutas relativas de `icon` cuelgan de `dir`.
@@ -40,6 +53,7 @@ pub(crate) fn config_from_json(v: &Value) -> WinConfig {
     if let Some(b) = v["always_on_top"].as_bool() { cfg.always_on_top = b; }
     if let Some(b) = v["transparent"].as_bool()   { cfg.transparent   = b; }
     if let Some(b) = v["devtools"].as_bool()      { cfg.devtools      = b; }
+    if let Some(b) = v["win_look"].as_bool()      { cfg.win_look      = b; }
     if let Some(s) = v["on_close"].as_str()       { cfg.on_close      = s.into(); }
     if let Some(s) = v["dir"].as_str()            { cfg.spk_dir       = s.into(); }
     if let Some(s) = v["ctx"].as_str()            { cfg.host_ctx      = s.into(); }
@@ -61,7 +75,10 @@ use tao::{
     window::WindowBuilder,
 };
 use wry::WebViewBuilder;
+#[cfg(not(target_os = "ios"))]
 use tao::platform::run_return::EventLoopExtRunReturn;
+#[cfg(target_os = "ios")]
+use ios::RunReturnIos;
 
 /// Bucle de eventos que puede crearse fuera del hilo principal del proceso: la JVM (JNA) y otros hosts llaman a spkui_open/spkui_run_html
 /// desde un hilo que no es el primero del proceso. En macOS sigue exigiendo el hilo principal (java -XstartOnFirstThread).
@@ -69,7 +86,7 @@ fn new_event_loop() -> tao::event_loop::EventLoop<()> {
     let mut b = EventLoopBuilder::<()>::with_user_event();
     #[cfg(target_os = "windows")]
     { use tao::platform::windows::EventLoopBuilderExtWindows; b.with_any_thread(true); }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "ios"))))]
     { use tao::platform::unix::EventLoopBuilderExtUnix; b.with_any_thread(true); }
     b.build()
 }
@@ -168,6 +185,7 @@ struct WinConfig {
     spk_dir:       std::path::PathBuf,  // directorio del .htv/.spk — para servir assets
     icon_path:     Option<std::path::PathBuf>, // icono de ventana
     host_ctx:      String,              // identificador que el anfitrión (spork.exe…) recibe en sus callbacks de comandos y rutas
+    win_look:      bool,                // Linux: aspecto tipo Windows (ver winlook.rs)
     bridge_port:   Option<u16>,         // puerto local al que se reenvían /cb/* y /events (backend del anfitrión)
     args:          Vec<String>,         // se entregan a la página como window.__spkui_args
 }
@@ -191,6 +209,7 @@ impl Default for WinConfig {
             spk_dir:       std::path::PathBuf::from("."),
             icon_path:     None,
             host_ctx:      String::new(),
+            win_look:      false,
             bridge_port:   None,
             args:          Vec::new(),
         }
@@ -872,10 +891,14 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
 
     let mut event_loop = new_event_loop();
 
+    let win_look = winlook::enabled(cfg.win_look);
+    #[cfg(target_os = "linux")]
+    if win_look { winlook::gtk_settings(); }
+
     let mut wb = WindowBuilder::new()
         .with_title(&cfg.title)
         .with_inner_size(LogicalSize::new(cfg.width, cfg.height))
-        .with_decorations(!cfg.frameless)
+        .with_decorations(!cfg.frameless && !win_look)
         .with_always_on_top(cfg.always_on_top)
         .with_transparent(cfg.transparent);
 
@@ -919,6 +942,8 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     let proxy_ipc     = proxy.clone();
     ffi::set_waker(win_id, Some(proxy.clone()));   // spkui_eval() despierta el bucle al instante
     let eval_tx_ipc   = eval_tx.clone();
+    let (wl_tx, wl_rx) = std::sync::mpsc::channel::<String>();   // órdenes de la barra de título (winlook)
+    let proxy_wl      = proxy.clone();
 
     let watchers: Arc<Mutex<std::collections::HashMap<u64, notify::RecommendedWatcher>>>
         = Arc::new(Mutex::new(std::collections::HashMap::new()));
@@ -984,7 +1009,7 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     let init_script = make_init_script(port, ws_port, &fetch_token);
     // Avisa a la página de que este spkui sabe poner el menú nativo (ver nativemenu.rs)
     // SPKUI_NO_NATIVE_MENU=1 desactiva el menú nativo (la página usa su barra HTML de siempre)
-    let init_script = if std::env::var("SPKUI_NO_NATIVE_MENU").is_ok() {
+    let init_script = if win_look || std::env::var("SPKUI_NO_NATIVE_MENU").is_ok() {
         init_script
     } else {
         format!("{init_script}\nwindow.__spkui_native_menu_ok = true;\n")
@@ -998,6 +1023,9 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
     // fetch() sin CORS: las peticiones a otros orígenes salen por el servidor local (ver fetchproxy.rs)
     let init_script = format!("{init_script}\n{}\n",
         fetchproxy::SHIM_JS.replace("__PORT__", &port.to_string()).replace("__TOKEN__", &fetch_token));
+    let init_script = if !win_look { init_script } else {
+        format!("{init_script}\n{}\n", winlook::script(!cfg.frameless))
+    };
     // Directorio de datos de WebView2 — AppData\Local\spkui\WebView2
     // Evita que wry cree "spkui.exe.WebView2" junto al ejecutable.
     let _wv2_dir = std::env::var("LOCALAPPDATA")
@@ -1026,6 +1054,10 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
                 }
                 "close" => {
                     *sc_ipc.lock().unwrap() = true;
+                }
+                c if win_look && c.starts_with("wl:") => {
+                    let _ = wl_tx.send(c.to_string());
+                    let _ = proxy_wl.send_event(());
                 }
                 "setMenu" => {
                     let _ = menu_tx_ipc.send(v["menu"].clone());
@@ -1111,6 +1143,21 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
                 let _ = webview.evaluate_script(&js);
             } else {
                 let _ = webview.evaluate_script(&js);
+            }
+        }
+
+        // ── Barra de título tipo Windows (Linux) ──────────────────────────
+        while let Ok(cmd) = wl_rx.try_recv() {
+            #[cfg(target_os = "linux")]
+            winlook::command(&window, &cmd);
+            #[cfg(not(target_os = "linux"))]
+            let _ = cmd;
+        }
+        if win_look {
+            if let Event::WindowEvent { event: WindowEvent::Resized(_), .. } = &event {
+                let _ = webview.evaluate_script(&format!(
+                    "window.__spkui_wl_state&&window.__spkui_wl_state({},{})",
+                    window.is_maximized(), window.fullscreen().is_some()));
             }
         }
 

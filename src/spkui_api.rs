@@ -6,6 +6,9 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+use crate::stubs::{arboard, notify_rust, rfd};
+
 pub fn handle_dialog(v: &Value, eval_tx: &Sender<String>) {
     let cb_id  = v["__cb"].as_u64();
     let kind   = v["kind"].as_str().unwrap_or("open").to_string();

@@ -23,3 +23,11 @@ c/ui/demo_ui_debug
 
 # copias de seguridad locales
 _bak_*/
+
+# móvil (Android / iOS)
+movil/android/local.properties
+movil/android/.gradle/
+movil/android/.idea/
+movil/android/build/
+movil/android/app/build/
+!movil/android/gradle/wrapper/gradle-wrapper.jar
