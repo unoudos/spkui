@@ -1103,6 +1103,23 @@ fn launch_window(html: String, mut cfg: WinConfig) -> wry::Result<()> {
             }
         })
         .with_url(&format!("http://127.0.0.1:{}/", port));
+    // Rutas de los archivos soltados (solo Windows, opcional con SPKUI_DROP_PATHS=1): wry recibe el arrastre nativo y la
+    // página recibe `__spkuiDrop(rutas, x, y)`. Con esto activado, la página ya no recibe el `drop` HTML5 de archivos.
+    #[cfg(windows)]
+    let builder = if std::env::var_os("SPKUI_DROP_PATHS").is_some() {
+        let eval_tx_drop = eval_tx.clone();
+        builder.with_drag_drop_handler(move |ev| {
+            if let wry::DragDropEvent::Drop { paths, position: (x, y) } = ev {
+                let list: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+                let list = serde_json::to_string(&list).unwrap_or_else(|_| "[]".into());
+                // la posición llega en píxeles físicos
+                let _ = eval_tx_drop.send(format!("window.__spkuiDrop&&window.__spkuiDrop({list},{x}/(devicePixelRatio||1),{y}/(devicePixelRatio||1))"));
+            }
+            true
+        })
+    } else {
+        builder
+    };
     // iOS: como Tauri, el WebView se crea cuando la app ya ha arrancado
     #[cfg(not(target_os = "ios"))]
     let webview_hueco = Some(builder.build_any(ventana_hueco.as_ref().unwrap())?);
