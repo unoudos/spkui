@@ -11,6 +11,10 @@ que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga d
 - `fetch` en la página **no tiene restricciones CORS**: puede leer cualquier API directamente.
 - Mismas 5 funciones en todos los lenguajes: `run_html`, `eval`, `close`, `set_message_callback`, `version`.
 
+![lite-editor, hecho con spkui, funcionando en Linux (Lubuntu)](docs/img/linux-lite-editor.png)
+
+*[lite-editor](https://github.com/unoudos/lite-editor), hecho con spkui, funcionando en Linux (Lubuntu).*
+
 ## Instalación por lenguaje
 La librería nativa (`spkui.dll` / `libspkui.so` / `libspkui.dylib`) se publica en cada release de GitHub con su `SHA256SUMS`.
 Los paquetes la **descargan solos la primera vez** (se verifica el SHA256 y queda en `~/.cache/spkui/<versión>/`, o `%LOCALAPPDATA%\spkui` en Windows).
