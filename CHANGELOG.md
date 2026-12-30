@@ -1,3 +1,7 @@
+# Cambios — 0.8.1: icono en Linux (dic 2026)
+
+- Linux: las ventanas sin icono propio muestran el ⚡ de spkui, como en Windows.
+
 # Cambios — 0.7.5: ventana en iOS (dic 2026)
 
 - iOS: la ventana ya se ve (simulador). La ventana y el WebView se crean después de arrancar la app.

@@ -43,7 +43,7 @@ function _find()
 end
 
 "Versión de la librería nativa que se descarga (tag vX de la release de GitHub)."
-const LIB_VERSION = "0.7.5"
+const LIB_VERSION = "0.8.1"
 
 # Descarga la librería de la release de GitHub de esta versión (verifica SHA256) a la caché del usuario.
 function _download(name::String)
