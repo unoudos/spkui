@@ -839,11 +839,11 @@ fn load_icon(path: &std::path::Path) -> Option<tao::window::Icon> {
 }
 
 /// Icono ⚡ de spkui (icons/spkui.ico, incrustado en la librería): ventana de las apps que no traen icono propio.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn default_icon() -> Option<tao::window::Icon> {
     icon_from_bytes(include_bytes!("../icons/spkui.ico"))
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn default_icon() -> Option<tao::window::Icon> { None }
 
 fn icon_from_bytes(bytes: &[u8]) -> Option<tao::window::Icon> {

@@ -15,6 +15,12 @@ que usa el WebView del sistema (WebView2 · WebKitGTK · WKWebView) y se carga d
 
 *[lite-editor](https://github.com/unoudos/lite-editor), hecho con spkui, funcionando en Linux (Lubuntu).*
 
+El mismo programa de [Spork-Basic](https://github.com/unoudos/spork-basic), sin cambiar nada, en los dos sistemas:
+
+| Windows | Linux |
+|---|---|
+| <img src="docs/img/windows-semilla.png" width="400" alt="Animación de semillas en una ventana spkui en Windows"> | <img src="docs/img/linux-semilla.png" width="400" alt="Animación de semillas en una ventana spkui en Linux"> |
+
 ## Instalación por lenguaje
 La librería nativa (`spkui.dll` / `libspkui.so` / `libspkui.dylib`) se publica en cada release de GitHub con su `SHA256SUMS`.
 Los paquetes la **descargan solos la primera vez** (se verifica el SHA256 y queda en `~/.cache/spkui/<versión>/`, o `%LOCALAPPDATA%\spkui` en Windows).
